@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -607,6 +608,31 @@ func TestChorusRunsBreakWhereRowsDo(t *testing.T) {
 	want = []chorusRun{{"風が", 0}, {"\n", -1}, {"長い", 0}, {"廊下", 1}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("%+v, want %+v", got, want)
+	}
+}
+
+// Each word of 和鸣's line, drawn on its own to swell as it is sung, sits
+// where the whole row set as one text would have it, the spaces between
+// words kept, each row from its own left.
+func TestChorusWordsSitWhereTheRowHasThem(t *testing.T) {
+	words := []lyrics.Word{{Text: "across "}, {Text: "the "}, {Text: "quiet "}, {Text: "water"}}
+	// A letter is 10 wide, and a pair of words 3 nearer than its letters.
+	width := func(s string) float32 {
+		return float32(len(s))*10 - 3*float32(strings.Count(strings.TrimSpace(s), " "))
+	}
+	rows := chorusRows(chorusRuns(words, []int{11}), width)
+	if len(rows) != 2 {
+		t.Fatalf("%d rows", len(rows))
+	}
+	for i, want := range [][]float32{{0, 67}, {0, 57}} {
+		for j, x := range want {
+			if got := rows[i].runs[j].x; got != x {
+				t.Errorf("row %d, %q at %.0f, want %.0f", i, rows[i].runs[j].text, got, x)
+			}
+		}
+	}
+	if rows[0].w != 97 || rows[1].w != 107 {
+		t.Errorf("rows %.0f and %.0f wide", rows[0].w, rows[1].w)
 	}
 }
 

@@ -120,7 +120,7 @@ func TestCaptionsReadOverTheBackdrop(t *testing.T) {
 		{"和鸣", toneBacklit, 0.42, 0.75, []caption{{"reading", chorusReading, 0}, {"translation", chorusAnswer, 0}}},
 		// The line itself, in the middle of the light: large and bold,
 		// its gold word needs 3:1.
-		{"和鸣's line", toneBacklit, 0.36, 0.58, []caption{{"gold word", chorusGold, 3}}},
+		{"和鸣's line", toneBacklit, 0.36, 0.58, []caption{{"gold word", ui.Color{}, 3}}},
 	}
 	cover := image.NewRGBA(image.Rect(0, 0, 48, 48))
 	draw.Draw(cover, cover.Bounds(), &image.Uniform{color.RGBA{255, 255, 255, 255}}, image.Point{}, draw.Src)
@@ -151,6 +151,9 @@ func TestCaptionsReadOverTheBackdrop(t *testing.T) {
 					r, g, bl, _ := img.At(x, y).RGBA()
 					bg := [3]float64{float64(r) / 65535, float64(g) / 65535, float64(bl) / 65535}
 					for _, cp := range sf.caps {
+						if cp.color == (ui.Color{}) {
+							cp.color = chorusGold(tint.Mix(white, 0.45)) // as Now Playing has its accent
+						}
 						a := float64(cp.color.A) / 255
 						fg := [3]float64{}
 						for i, v := range []uint8{cp.color.R, cp.color.G, cp.color.B} {

@@ -12,7 +12,7 @@ The stage is Now Playing's 律动 pane: the song's lyrics set large over a backd
 | `partita` | 云阶 | `partitaLine` (`ui_stage_styles.go`) | Folia: a line in staggered rows, each springing in as it is sung |
 | `tilt` | 倾诉 | `tiltLine` (`ui_stage_styles.go`) | Folia: a few large lines, one leaning, characters swelling as sung |
 | `aobird` | 青鸟 | `birdStage` (`ui_stage_bird.go`) | This app's own: a line forms whole out of a mist and stays still |
-| `chorus` | 和鸣 | `chorusLine` (`ui_stage_chorus.go`) | This app's own, 青鸟's sibling: a line in full light, lit from behind, pulled into focus, one gold word, its translation in unison |
+| `chorus` | 和鸣 | `chorusLine` (`ui_stage_chorus.go`) | This app's own, 青鸟's sibling: a line in full light, lit from over it, pulled into focus, one gold word, its translation in unison |
 
 Folia is [chthollyphile/folia-major](https://github.com/chthollyphile/folia-major). An unknown id, as a later version may save, draws as 流光 (`styleOf`).
 
@@ -78,16 +78,16 @@ Without them the system sans draws it. Don't add a family macOS only offers as a
 
 It shares the stage, so hot comments, interludes, the skeleton and the next line along the foot are the shared ones; it sets its own reading and translation (`captions`) and asks for its own frames (`chorusFrames`).
 
-**Type.** The line is `min(60, max(34, 0.046 w))`, weight 700, the system sans, line height 1.25, in at most two even rows broken between phrases, shrinking to 60% to fit. The reading is `max(15, 0.34 × size)`, 500, white at 84% (`chorusReading`), `0.1 × size` under the line; the translation `max(18, 0.38 × size)`, 600, `#FFF3E2` at 90% (`chorusAnswer`), `zh-Hans`, `0.35 × size` under the line or reading. All three are centred on one axis.
+**Type.** The line is 0.052 of the stage's width, at least 36, growing half as fast past 66 (`chorusSize`), weight 800, the system sans, line height 1.2, in at most two even rows broken between phrases, shrinking to 60% to fit. Each word is drawn on its own, where the row set as one text has it (`chorusRows`), so that it can swell. The line shines: its words again under them, blurred by 0.3 of the size, white at 28%, the gold word's in its gold at up to 62%. The reading is `max(15, 0.34 × size)`, 500, white at 84% (`chorusReading`), `0.1 × size` under the line; the translation `max(18, 0.38 × size)`, 600, `#FFF3E2` at 90% (`chorusAnswer`), `zh-Hans`, `0.35 × size` under the line or reading. All three are centred on one axis.
 
 **Motion**, with `s` the first word's start:
 
 - **Rack focus.** A line comes into focus over 0.45 s from `s − 0.15 s`: blur from 12 (scaled by size / 48) to 0, opacity in, from 4% larger. The line before goes out of focus as the stage fades it, over the 0.4 s after the next line's time, to 4% smaller. The captions go with their line.
-- **The gold.** On a line timed word by word (`Line.Timed`), the word being sung is brass gold `#E8BC5A`, turning over 0.12 s and back over 0.3 s once it ends or the next starts (`chorusGoldOf`). A line timed only as a whole has none: its words' times are guesses.
+- **The gold.** On a line timed word by word (`Line.Timed`), the word being sung is brass gold `#F2C257` and 3.5% larger, turning over 0.12 s and back over 0.3 s once it ends or the next starts (`chorusGoldOf`). Over an orange cover the gold is more lemon, and over a yellow one redder (`chorusGold`), so that it is not the backdrop's own hue. A line timed only as a whole has none: its words' times are guesses.
 - **Frames.** At once only while a line comes into focus or leaves it, or a word turns; a held word asks for none (`TestChorusFrameBudget`).
 - **Reduce Motion.** Opacity only, the gold at once.
 
-**Backdrop.** `toneBacklit` (`backdrop_backlit.go`): the cover's hue, saturation 0.5 to 0.75, value 0.24 at the top and 0.12 at the foot, deeper than the usual backdrop; the cover's wash at 7%; a warm light (`#FFE9C8`, 30% toward the cover's hue) behind the line at 20% (`backlitGlow`), 0.84 of the window wide, from a falloff bitmap, since MyGo has no radial gradient; seven soft discs of it out of focus away from the line, placed by the cover's tint; the sides and foot darker. Over the lightest of it the reading reads at 4.92:1, the translation at 4.93:1 and the gold word, large, at 3.34:1 (`TestCaptionsReadOverTheBackdrop`).
+**Backdrop.** `toneBacklit` (`backdrop_backlit.go`): a stage seen through a long lens. The cover's hue, saturation 0.5 to 0.75, value 0.22 at the top and 0.07 at the foot; the cover's wash at 7%; a strong warm light (`#FFE9C8`, 30% toward the cover's hue) over the line, from the top edge, at 38% (`backlitKey`) with a brighter heart, and 13% of it behind the line (`backlitGlow`), each from a falloff bitmap, since MyGo has no radial gradient; five discs of light out of focus, large, away from the line and from one another, some in the cover's own hue, placed a little differently for each cover; the sides darker. The light is over the line and not behind it, because behind it the gold word limits how bright it can be. Where the text is, the reading reads at 6.5:1, the translation at 6.6:1 and the gold word at 4.6:1 (`TestCaptionsReadOverTheBackdrop`); the light over it may be brighter, but the controls that show with the pointer have to read on it.
 
 ## Breaking lines
 

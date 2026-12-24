@@ -12,18 +12,17 @@ import (
 )
 
 // 和鸣 sets a line as an ensemble plays: hard and bright against the dark,
-// lit from behind (backdrop_backlit.go), each line pulled into focus as the
-// one before goes out of it, one brass gold on the word being sung, and its
-// reading and translation in unison with it, under it on its axis. It is
-// 青鸟's sibling: there the translation answers late and off to one side;
-// here every part sounds together. It shares the stage, with its hot
+// lit from over it (backdrop_backlit.go) and shining itself, each line pulled
+// into focus as the one before goes out of it, one brass gold on the word
+// being sung, which rises to it a little, and its reading and translation in
+// unison with it, under it on its axis. It is 青鸟's sibling: there the
+// translation answers late; here every part sounds together. It shares the stage, with its hot
 // comments, interludes and next line, and sets its own captions.
 
 // 和鸣's colors. The captions read at 4.5:1 or more over its backdrop
 // (TestCaptionsReadOverTheBackdrop).
 var (
 	chorusInk     = white
-	chorusGold    = ui.Hex("#E8BC5A")
 	chorusReading = white.Alpha(0.84)
 	chorusAnswer  = ui.Hex("#FFF3E2").Alpha(0.90)
 )
@@ -37,10 +36,30 @@ const (
 	// chorusGoldOut once it has been.
 	chorusGoldIn  = 120 * time.Millisecond
 	chorusGoldOut = 300 * time.Millisecond
+	// chorusSwell is how much larger the word sung is.
+	chorusSwell = 0.035
+	// A line's weight, and how high its rows are.
+	chorusWeight  = 800
+	chorusLeading = 1.2
 )
 
-// chorusSize is a line's size on a stage w wide.
-func chorusSize(w float32) float32 { return min(60, max(34, w*0.046)) }
+// chorusSize is a line's size on a stage w by h.
+func chorusSize(w, h float32) float32 { return stageSize(w, h, 0.052, 36, 66) }
+
+// chorusGold is the brass of the word sung over a cover of tint. Over one
+// that is gold itself it was the backdrop's own hue, so it goes, within what
+// brass can be, away from the cover's: redder over a yellow cover, and
+// lemon over an orange one.
+func chorusGold(tint ui.Color) ui.Color {
+	h, s, _ := hsv(float64(tint.R)/255, float64(tint.G)/255, float64(tint.B)/255)
+	switch {
+	case s > 0.12 && h >= 40 && h < 75:
+		return ui.Hex("#FFB35C")
+	case s > 0.12 && h >= 10 && h < 40:
+		return ui.Hex("#FFD75E")
+	}
+	return ui.Hex("#F2C257")
+}
 
 // chorusIn is when l comes into focus: from a little before its first word.
 func chorusIn(l *lyrics.Line) (start, end time.Duration) {
@@ -143,28 +162,23 @@ func (a *app) chorusLine(c *ui.Context, l *lyrics.Line, at stageAt) {
 	for _, w := range words {
 		text.WriteString(w.Text)
 	}
-	size := chorusSize(at.w)
+	size := chorusSize(at.w, at.h)
 	avail := at.w * 0.8
-	measure := func(size float32) ([]int, float32, int) {
-		span := ui.Span{Size: size, Weight: 700, Lang: l.Lang}
-		width := func(s string) float32 {
-			span.Text = s
-			w, _ := c.MeasureText(0, span)
-			return w
-		}
-		pieces := linebreak.Phrases(text.String(), l.Lang)
-		rows := linebreak.Rows(pieces, 2, avail, width)
-		widest := float32(0)
-		for _, r := range rows {
-			widest = max(widest, width(r))
-		}
-		return linebreak.Starts(pieces, 2, avail, width), widest, len(rows)
+	pieces := linebreak.Phrases(text.String(), l.Lang)
+	width := func(s string) float32 {
+		w, _ := c.MeasureText(0, ui.Span{Text: s, Size: size, Weight: chorusWeight, Lang: l.Lang})
+		return w
 	}
-	starts, widest, rows := measure(size)
-	if widest > avail {
-		size *= max(0.6, avail/widest)
-		starts, widest, rows = measure(size)
+	widest := func() (most float32) {
+		for _, r := range linebreak.Rows(pieces, 2, avail, width) {
+			most = max(most, width(r))
+		}
+		return most
 	}
+	if w := widest(); w > avail {
+		size *= max(0.6, avail/w)
+	}
+	rows := chorusRows(chorusRuns(words, linebreak.Starts(pieces, 2, avail, width)), width)
 
 	inStart, inEnd := chorusIn(l)
 	k := easeOutCubic(birdSpan(at.pos, inStart, inEnd))
@@ -186,20 +200,67 @@ func (a *app) chorusLine(c *ui.Context, l *lyrics.Line, at stageAt) {
 		if blur > 0.05 {
 			line.Blur(blur)
 		}
+		brass := chorusGold(at.accent)
 		line.Children(func() {
-			ui.RichText(c).Lang(l.Lang).FontSize(size).FontWeight(700).LineHeight(1.25).NoWrap().
-				TextAlign(ui.Center).Label(l.Text).Children(func() {
-				for i, r := range chorusRuns(words, starts) {
-					color := chorusInk
-					if r.word >= 0 && gold[r.word] > 0 {
-						color = chorusInk.Mix(chorusGold, gold[r.word])
-					}
-					ui.Text(c.Key(i), r.text).TextColor(color)
+			ui.Column(c.Key("rows")).AlignItems(ui.Center).Label(l.Text).Children(func() {
+				for i, row := range rows {
+					ui.Box(c.Key(i)).Size(row.w, size*chorusLeading).Children(func() {
+						// The line shines: its words again, blurred around
+						// them, under them all.
+						halo := ui.Box(c.Key("halo")).Absolute().Top(0).Left(0).Right(0).Bottom(0).PassThrough().Blur(size * 0.3)
+						draw := func(lit bool) {
+							for j, r := range row.runs {
+								g := gold[r.word]
+								color := chorusInk.Mix(brass, g)
+								if lit {
+									color = color.Alpha(0.28 + 0.34*g)
+								}
+								t := ui.Text(c.Key(j), r.text).Lang(l.Lang).Absolute().Top(0).Left(r.x).FontSize(size).
+									FontWeight(chorusWeight).LineHeight(chorusLeading).NoWrap().TextColor(color)
+								if g > 0 && !reduce {
+									t.Scale(1+chorusSwell*g, 1+chorusSwell*g)
+								}
+							}
+						}
+						halo.Children(func() { draw(true) })
+						draw(false)
+					})
 				}
 			})
 		})
-		a.chorusCaptions(c, l, size, float32(rows)*size*1.25/2, at.w, opacity, blur)
+		a.chorusCaptions(c, l, size, float32(len(rows))*size*chorusLeading/2, at.w, opacity, blur)
 	})
+}
+
+// chorusRow is a row of a line: its runs, each x from its left, and how
+// wide it is.
+type chorusRow struct {
+	runs []chorusPlaced
+	w    float32
+}
+
+type chorusPlaced struct {
+	chorusRun
+	x float32
+}
+
+// chorusRows sets runs in rows, a row to each break, where the whole row
+// set as one text would have them: each word is drawn on its own, to swell
+// as it is sung.
+func chorusRows(runs []chorusRun, width func(string) float32) []chorusRow {
+	rows := []chorusRow{{}}
+	text := ""
+	for _, r := range runs {
+		if r.word < 0 {
+			rows, text = append(rows, chorusRow{}), ""
+			continue
+		}
+		row := &rows[len(rows)-1]
+		text += r.text
+		row.w = width(text)
+		row.runs = append(row.runs, chorusPlaced{r, row.w - width(r.text)})
+	}
+	return rows
 }
 
 // chorusCaptions sets l's reading and translation under its line, half
