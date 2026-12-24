@@ -69,6 +69,7 @@ type app struct {
 	deleting     deleteDialog      // whether to delete a playlist, asked
 	liked        map[trackKey]bool // the songs and episodes the listener likes, once known
 	toast        string            // a message to show once
+	afterView    func()            // what waits for the frame to be drawn
 	picked       pickedUp          // the song a login picked up, waiting to play
 
 	// The episodes the listener likes, and doesn't, as far as NetEase has

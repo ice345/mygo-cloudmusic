@@ -794,7 +794,7 @@ func (p *Player) loadSkipping(at, skipped int, play bool, from time.Duration) {
 							// play, moved to another track, or stopped.
 							if gen == p.gen && p.out == nil && !p.loading {
 								p.autoTries = tries + 1
-								p.loadSkipping(at, skipped, true, p.pending)
+								p.loadSkipping(p.at, skipped, true, p.pending)
 							}
 						})
 					})
@@ -819,7 +819,7 @@ func (p *Player) loadSkipping(at, skipped int, play bool, from time.Duration) {
 				}
 				// Skip what cannot play, unless nothing in the queue can.
 				if skipped+1 < len(p.order) {
-					next := at + 1
+					next := p.at + 1 // where it is now: the queue may have been edited
 					if next >= len(p.order) {
 						next = 0
 					}

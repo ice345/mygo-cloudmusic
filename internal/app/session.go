@@ -29,6 +29,13 @@ func sessionPath() (string, error) {
 func (a *app) saveSession() {
 	s, ok := a.pl.Session()
 	if !ok {
+		// The listener took the last song out of the queue: it doesn't come
+		// back. Before the session is restored there is nothing yet.
+		if a.restored && a.savedSession != "" {
+			if path, err := sessionPath(); err == nil && os.Remove(path) == nil {
+				a.savedSession = ""
+			}
+		}
 		return
 	}
 	b, err := json.Marshal(s)

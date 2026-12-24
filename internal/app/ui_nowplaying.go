@@ -2,6 +2,7 @@ package app
 
 import (
 	"math"
+	"strconv"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -775,6 +776,7 @@ func (g *lyricGlide) step(c *ui.Context, s *ui.ScrollState) float32 {
 func (a *app) queuePane(c *ui.Context) {
 	pl := a.pl
 	order, at := pl.PlayOrder()
+	queue := pl.Queue() // as it is now: a row may edit it
 	// Opened, it shows the track playing at its top; after, it follows it
 	// as little as keeps it in view.
 	if at >= 0 && at != a.queueAt {
@@ -786,12 +788,30 @@ func (a *app) queuePane(c *ui.Context) {
 		a.queueAt = at
 	}
 	a.queueList.Key = func(row int) any { return order[row] }
+	a.queueList.Reorder = func(rows []int, to int) { pl.Move(rows[0], to) }
+	// A radio's queue goes on by itself, and has its own way out.
+	if len(order) > 1 && pl.Radio() == "" {
+		ui.Row(c.Key("head")).PaddingX(10).Margin(0, 0, 4, 0).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
+			ui.Text(c, "共 "+strconv.Itoa(len(order))+" 首").FontSize(12.5).FontFeatures("tnum").TextColor(white.Alpha(0.45))
+			b := ui.ButtonBase(c.Key("clear")).Padding(4, 10).Radius(999).FocusRing(false).Tooltip("只留下正在播放的歌曲")
+			color := white.Alpha(0.55)
+			if b.Hovered() {
+				b.Background(white.Alpha(0.1))
+				color = white
+			}
+			b.Children(func() { ui.Text(c, "清空待播").FontSize(12.5).FontWeight(500).TextColor(color) })
+			if b.Clicked() {
+				pl.ClearNext()
+			}
+		})
+	}
 	ui.List(c.Key("queue"), &a.queueList, len(order), func(r int) {
 		i := order[r]
-		tr := &a.pl.Queue()[i]
+		tr := &queue[i]
 		playing := r == at
 		row := ui.ButtonBase(c.Key(i)).Height(58).PaddingX(10).Gap(14).Radius(12).AlignItems(ui.Center).FocusRing(false).Label(tr.Name).
-			ContextMenu(a.songItems(*tr, ""))
+			ContextMenu(a.queueItems(*tr, r))
+		remove := false
 		switch {
 		case playing:
 			row.Background(white.Alpha(0.12))
@@ -807,9 +827,16 @@ func (a *app) queuePane(c *ui.Context) {
 				ui.Text(c, tr.Name).FontSize(14).FontWeight(600).SingleLine()
 				a.artistLinks(c, *tr, white.Alpha(0.55), white).FontSize(12.5).SingleLine()
 			})
-			ui.Text(c, clock(tr.Length())).FontSize(12).FontFeatures("tnum").TextColor(white.Alpha(0.4))
+			if row.Hovered() {
+				remove = iconButton(c.Key("remove"), iconX, 13, white.Alpha(0.6), "从队列中移除").Size(28, 28).Margin(0, -4, 0, 0).Clicked()
+			} else {
+				ui.Text(c, clock(tr.Length())).FontSize(12).FontFeatures("tnum").TextColor(white.Alpha(0.4))
+			}
 		})
-		if row.Clicked() && !tr.Unavailable && !playing {
+		switch {
+		case remove:
+			a.unqueue(r)
+		case row.Clicked() && !tr.Unavailable && !playing:
 			pl.Jump(i)
 		}
 	}).Grow(1).Padding(8, 0, 40, 0).Gap(2)

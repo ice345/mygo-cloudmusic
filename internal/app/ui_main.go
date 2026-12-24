@@ -71,6 +71,11 @@ func (a *app) view(c *ui.Context) {
 	a.loginDialog(c)
 	a.playlistNameDialog(c)
 	a.deletePlaylistDialog(c)
+	if fn := a.afterView; fn != nil {
+		a.afterView = nil
+		fn()
+		c.AnimationFrame()
+	}
 	if a.toast != "" {
 		c.Toast(a.toast)
 		a.toast = ""
