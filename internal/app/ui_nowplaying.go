@@ -420,6 +420,8 @@ func (a *app) radioChip(c *ui.Context, name string) {
 	icon, exit := iconRadio, "退出私人 FM"
 	if name == heartRadio {
 		icon, exit = iconHeartFill, "退出心动模式"
+	} else if _, _, _, ok := stationOf(name); ok {
+		exit = "退出电台"
 	}
 	chip := ui.ButtonBase(c.Key("radio-chip")).Gap(5).Padding(3, 6, 3, 8).Margin(0, 0, 4, -8).Radius(999).
 		AlignItems(ui.Center).AlignSelf(ui.Start).FocusRing(false).Label(exit).Tooltip(exit)

@@ -24,7 +24,7 @@ type suggestState struct {
 }
 
 // suggestion is a page a query may be after: a song's search, or an
-// artist's, album's or playlist's page.
+// artist's, album's or playlist's page; or, of no kind, words to search for.
 type suggestion struct {
 	key          string // its option in the popup
 	name, detail string
@@ -34,9 +34,21 @@ type suggestion struct {
 
 // suggest asks for suggestions for q, once typing pauses.
 func (a *app) suggest(q string) {
-	// What NetEase suggests is of NetEase's music.
-	if a.activeID() != netease.SourceID {
-		return
+	ask := func() ([]suggestion, error) {
+		res, err := searchSuggest(q)
+		return suggestionList(res), err
+	}
+	if id := a.activeID(); id != netease.SourceID {
+		// NetEase suggests songs and pages of its own; a plugin, words to
+		// search it for.
+		src := a.source(id)
+		if src == nil || !src.Can("suggest") {
+			return
+		}
+		ask = func() ([]suggestion, error) {
+			words, err := src.Suggest(q)
+			return wordSuggestions(q, words), err
+		}
 	}
 	s := &a.suggestions
 	if q == s.query {
@@ -45,14 +57,14 @@ func (a *app) suggest(q string) {
 	a.dismissSuggestions()
 	s.query, s.loading = q, true
 	s.timer = time.AfterFunc(suggestDelay, func() {
-		res, err := searchSuggest(q)
+		items, err := ask()
 		a.post(func() {
 			// Typed on, or searched since.
 			if q != s.query {
 				return
 			}
 			s.timer, s.loading, s.failed = nil, false, err != nil
-			s.items = suggestionList(res)
+			s.items = items
 		})
 	})
 }
@@ -90,7 +102,26 @@ func suggestionList(res netease.Suggestions) []suggestion {
 		out = append(out, byKind[kind]...)
 		delete(byKind, kind) // listed once, if also in the order
 	}
-	return out[:min(len(out), 10)]
+	return out[:min(len(out), suggestionLimit)]
+}
+
+// suggestionLimit is how many suggestions show.
+const suggestionLimit = 10
+
+// wordSuggestions are the first of words, which a plugin suggests searching
+// for as q is typed: each once, but not q itself, which is offered already.
+func wordSuggestions(q string, words []string) []suggestion {
+	var out []suggestion
+	seen := map[string]bool{q: true, "": true}
+	for _, w := range words {
+		w = strings.TrimSpace(w)
+		if seen[w] || len(out) == suggestionLimit {
+			continue
+		}
+		seen[w] = true
+		out = append(out, suggestion{key: "word:" + w, name: w})
+	}
+	return out
 }
 
 // searchField is the search field atop the sidebar, which suggests what
@@ -155,6 +186,13 @@ func (a *app) searchField(c *ui.Context) {
 			})
 			if s.query == q {
 				for _, sg := range s.items {
+					if sg.kind == "" {
+						option(sg.key, sg.name).Children(func() {
+							ui.Icon(c, iconSearch).Size(13, 13).TextColor(p.muted)
+							ui.Text(c, sg.name).FontSize(13).SingleLine().Shrink(1).MinWidth(0)
+						})
+						continue
+					}
 					option(sg.key, sg.kind+"："+sg.name).Children(func() {
 						ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
 							ui.Text(c, sg.name).FontSize(13).SingleLine()
@@ -191,6 +229,11 @@ func (a *app) choose(key, q string) {
 	for _, sg := range a.suggestions.items {
 		if sg.key != key {
 			continue
+		}
+		if sg.kind == "" {
+			a.query = sg.name
+			a.search(sg.name)
+			return
 		}
 		if sg.route.page == pageSearch {
 			a.query = sg.route.query

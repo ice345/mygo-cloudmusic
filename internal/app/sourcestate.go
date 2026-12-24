@@ -87,11 +87,16 @@ func (a *app) pluginSignedIn(id string, who *music.Account) {
 	s := a.stateOf(id)
 	s.account, s.asked, s.needsSetup, s.setupReason = who, true, false, ""
 	// What the listener sees at the plugin is the account's: ask again.
-	delete(a.browses, pageKey{id, ""})
+	for k := range a.browses {
+		if k.source == id {
+			delete(a.browses, k)
+		}
+	}
 	if src := a.source(id); src != nil {
 		a.loadPluginLists(src, true)
-		if a.route == homeRoute(id) {
-			a.loadBrowse(pageKey{id, ""}, true)
+		// The page they were asked to sign in on, whichever it is.
+		if a.route.page == pageBrowse && a.route.source == id {
+			a.loadBrowse(a.route.key(), true)
 		}
 	}
 }

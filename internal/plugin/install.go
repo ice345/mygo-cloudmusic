@@ -41,7 +41,7 @@ var (
 
 // reservedIDs are the IDs of the app's own sources, which a plugin may not take:
 // it would stand in for them, with what they keep.
-var reservedIDs = []string{"netease", "local"}
+var reservedIDs = []string{"netease", "local", "local-files"}
 
 // Origin is where a plugin was installed from.
 type Origin struct {

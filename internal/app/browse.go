@@ -14,6 +14,7 @@ import (
 type browseData struct {
 	page    *music.Browse
 	loading bool
+	foot    paged // how the rest of a page the app made is coming in (moreBuiltin)
 	// err is what the page says in place of itself; need is what the
 	// listener is to do about it: sign in, or set the plugin up.
 	err    string
@@ -23,7 +24,7 @@ type browseData struct {
 
 // loadBrowse loads the page of the plugin that k names: its Home for an empty
 // page, or the Browse page of that name. A page asked for twice is loaded
-// once, unless again.
+// once, unless again, when what it showed stays until the answer.
 func (a *app) loadBrowse(k pageKey, again bool) {
 	if d := a.browses[k]; d != nil && !again && (d.page != nil || d.loading) {
 		return
@@ -32,14 +33,20 @@ func (a *app) loadBrowse(k pageKey, again bool) {
 		a.browses = map[pageKey]*browseData{}
 	}
 	d := &browseData{loading: true}
+	if old := a.browses[k]; old != nil {
+		d.page = old.page
+	}
 	a.browses[k] = d
 	src := a.source(k.source)
 	go func() {
 		var page *music.Browse
+		var more bool
 		var err error
-		switch {
+		switch name := builtinOf(k); {
 		case src == nil:
 			err = music.ErrUnavailable
+		case name != "":
+			page, more, err = loadBuiltin(src, name, 0)
 		case k.id == "":
 			page, err = src.Home()
 		default:
@@ -48,6 +55,7 @@ func (a *app) loadBrowse(k pageKey, again bool) {
 		a.post(func() {
 			d.loading = false
 			d.page, d.err, d.need, d.reason = page, "", nil, ""
+			d.foot = paged{loaded: true, more: more}
 			switch {
 			case err == nil && page == nil:
 				d.err = "这个页面是空的"
@@ -83,6 +91,10 @@ func (a *app) browsePage(c *ui.Context) {
 		return
 	}
 	page := d.page
+	if builtinOf(k) == "liked" {
+		a.likedRows(c, k, d)
+		return
+	}
 	a.scrollPage(c, func() {
 		title := page.Title
 		if title == "" {
@@ -97,6 +109,9 @@ func (a *app) browsePage(c *ui.Context) {
 		}
 		if len(page.Sections) == 0 {
 			a.empty(c, "这个页面没有内容")
+		}
+		if d.foot.more || d.foot.loading {
+			a.pageFoot(c, &d.foot, func() { a.moreBuiltin(k, d) })
 		}
 	})
 }
@@ -147,7 +162,7 @@ func (a *app) browseSection(c *ui.Context, k pageKey, sec *music.Section) {
 			}
 		})
 	}
-	empty := len(sec.Tracks)+len(sec.Albums)+len(sec.Artists)+len(sec.Playlists)+len(sec.Shows)+len(sec.Links) == 0
+	empty := len(sec.Tracks)+len(sec.Albums)+len(sec.Artists)+len(sec.Playlists)+len(sec.Shows)+len(sec.Stations)+len(sec.Links) == 0
 	if empty && sec.Empty != "" {
 		ui.Text(c, sec.Empty).FontSize(13).TextColor(p.muted).Margin(0, 0, 8, 0)
 	}
@@ -180,6 +195,13 @@ func (a *app) browseSection(c *ui.Context, k pageKey, sec *music.Section) {
 	}
 	for i := range sec.Shows {
 		a.podcastRow(c.Key(sec.Shows[i].ID), &sec.Shows[i])
+	}
+	if len(sec.Stations) > 0 {
+		ui.Grid(c).Columns(a.columns(c, 156)).GapX(20).GapY(28).Children(func() {
+			for i := range sec.Stations {
+				a.stationCard(c.Key("station:"+sec.Stations[i].ID), k.source, &sec.Stations[i])
+			}
+		})
 	}
 	if len(sec.Links) > 0 {
 		ui.Grid(c).Columns(a.columns(c, 156)).GapX(20).GapY(28).Children(func() {

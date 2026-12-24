@@ -225,7 +225,9 @@ func (a *app) sidebar(c *ui.Context) {
 	})
 }
 
-func (a *app) navItem(c *ui.Context, icon *ui.SVG, label string, r route) {
+// navItem is an entry of the sidebar, which opens the page of r, and reports
+// whether it was pressed.
+func (a *app) navItem(c *ui.Context, icon *ui.SVG, label string, r route) bool {
 	p := a.pal
 	selected := a.route.page == r.page && (r.page != pageBrowse || a.route.key() == r.key()) && !a.nowPlaying
 	b := ui.ButtonBase(c.Key(label)).Height(34).PaddingX(10).Gap(10).Radius(8).AlignItems(ui.Center).Justify(ui.Start).FocusRing(false)
@@ -247,7 +249,9 @@ func (a *app) navItem(c *ui.Context, icon *ui.SVG, label string, r route) {
 	})
 	if b.Clicked() {
 		a.open(r)
+		return true
 	}
+	return false
 }
 
 func (a *app) sidebarNowPlaying(c *ui.Context, tr *music.Track) {

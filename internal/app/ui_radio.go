@@ -2,6 +2,7 @@ package app
 
 import (
 	"math/rand/v2"
+	"net/url"
 	"strings"
 	"time"
 
@@ -12,7 +13,8 @@ import (
 )
 
 // Radios play on without end: the personal FM, in one of its modes, as
-// "fm:<mode>", and the heart mode of the liked songs, as "heart".
+// "fm:<mode>", the heart mode of the liked songs, as "heart", and a station of
+// a plugin's, as "station:<source>:<id>:<name>", for the session to bring back.
 
 const heartRadio = "heart"
 
@@ -24,10 +26,34 @@ var fmModes = []struct{ mode, label string }{
 
 func fmRadio(mode string) string { return "fm:" + mode }
 
+// stationRadio is the radio of a station of the source.
+func stationRadio(source string, st *music.Station) string {
+	return "station:" + url.QueryEscape(source) + ":" + url.QueryEscape(st.ID) + ":" + url.QueryEscape(st.Name)
+}
+
+// stationOf reads a radio stationRadio named.
+func stationOf(radio string) (source, id, name string, ok bool) {
+	parts := strings.Split(radio, ":")
+	if len(parts) != 4 || parts[0] != "station" {
+		return "", "", "", false
+	}
+	for i, p := range parts[1:] {
+		s, err := url.QueryUnescape(p)
+		if err != nil {
+			return "", "", "", false
+		}
+		parts[i+1] = s
+	}
+	return parts[1], parts[2], parts[3], true
+}
+
 // radioLabel names a radio as the listener knows it.
 func radioLabel(name string) string {
 	if name == heartRadio {
 		return "心动模式"
+	}
+	if _, _, station, ok := stationOf(name); ok {
+		return station
 	}
 	for _, m := range fmModes {
 		if name == fmRadio(m.mode) {
@@ -75,12 +101,18 @@ func (a *app) likedPlaylist() string {
 func (a *app) radioFeed(name string) func(got func([]music.Track)) {
 	return func(got func([]music.Track)) {
 		src := a.accountSource()
+		source, station, _, isStation := stationOf(name)
+		if isStation {
+			src = a.source(source)
+		}
 		if src == nil {
 			got(nil)
 			return
 		}
 		var fetch func() ([]music.Track, error)
 		switch {
+		case isStation:
+			fetch = func() ([]music.Track, error) { return src.StationNext(station) }
 		case strings.HasPrefix(name, "fm:"):
 			station := strings.TrimPrefix(name, "fm:")
 			fetch = func() ([]music.Track, error) { return src.StationNext(station) }
@@ -115,8 +147,16 @@ func (a *app) radioFeed(name string) func(got func([]music.Track)) {
 }
 
 // playFM plays the personal FM in the mode chosen, or goes on playing it.
-func (a *app) playFM() {
-	name := fmRadio(fmModes[a.fmMode].mode)
+func (a *app) playFM() { a.startRadio(fmRadio(fmModes[a.fmMode].mode), "私人 FM") }
+
+// playStation plays a station of the source, or goes on playing it.
+func (a *app) playStation(source string, st *music.Station) {
+	a.startRadio(stationRadio(source, st), "《"+st.Name+"》")
+}
+
+// startRadio plays the radio name from what its feed gives, or goes on playing
+// it; what is how a failure calls it.
+func (a *app) startRadio(name, what string) {
 	if a.pl.Radio() == name {
 		if !a.pl.Playing() {
 			a.pl.TogglePlay()
@@ -131,7 +171,7 @@ func (a *app) playFM() {
 		}
 		a.radioStarting = ""
 		if len(tracks) == 0 {
-			a.toast = "私人 FM 暂时无法播放，请稍后再试"
+			a.toast = what + "暂时无法播放，请稍后再试"
 			return
 		}
 		a.playRadio(name, tracks, feed)
@@ -146,8 +186,8 @@ func (a *app) exitRadio() {
 	}
 	a.pl.EndRadio()
 	label := radioLabel(name)
-	if name != heartRadio {
-		label = "私人 FM"
+	if strings.HasPrefix(name, "fm:") {
+		label = "私人 FM" // whichever its mode
 	}
 	a.toast = "已退出" + label
 }

@@ -44,6 +44,9 @@ func (a *app) pluginNav(c *ui.Context, src music.Source) {
 		items = []music.NavItem{{Title: "首页", Builtin: "home", Icon: "home"}}
 	}
 	for _, it := range items {
+		if it.Icon == "" {
+			it.Icon = builtinIcons[it.Builtin]
+		}
 		icon := navIcons[it.Icon]
 		if icon == nil {
 			icon = iconHome
@@ -60,10 +63,15 @@ func (a *app) pluginNav(c *ui.Context, src music.Source) {
 			a.navItem(c, icon, it.Title, route{page: pageBrowse, source: info.ID, id: it.Page})
 		case it.Builtin == "home" && (src.Can("home") || src.Can("browse")):
 			a.navItem(c, icon, it.Title, homeRoute(info.ID))
+		case builtinEmpty[it.Builtin] != "" && src.Can(it.Builtin):
+			// Pressed again it asks again, showing what it had meanwhile:
+			// the listener may have liked or saved something since.
+			r := route{page: pageBrowse, source: info.ID, id: builtinPage + it.Builtin}
+			had := a.browses[r.key()] != nil
+			if a.navItem(c, icon, it.Title, r) && had {
+				a.loadBrowse(r.key(), true)
+			}
 		}
-		// The other builtins (liked songs, saved albums, stations and shows)
-		// are not drawn yet: a plugin's liked songs are in its playlists, as
-		// the one it marks fixed.
 	}
 	if a.searched.query != "" {
 		a.navItem(c, iconSearch, "搜索结果", a.searched)
