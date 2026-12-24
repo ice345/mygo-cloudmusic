@@ -66,6 +66,7 @@ func (a *app) view(c *ui.Context) {
 			})
 		})
 		a.nowPlayingLayer(c, npOpen, npSettled)
+		a.takeFiles(c, root)
 	})
 	a.loginDialog(c)
 	a.playlistNameDialog(c)

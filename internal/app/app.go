@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"netease-music-mygo/internal/local"
 	"netease-music-mygo/internal/music"
 	"netease-music-mygo/internal/netease"
 	"netease-music-mygo/internal/player"
@@ -176,9 +177,11 @@ type app struct {
 	// says what went wrong with a plugin's own choices, by source.
 	installer pluginInstaller
 	// ready says the window is up for links, and links are those that came before.
-	ready  bool
-	links  []string
-	states map[string]*sourceState
+	ready bool
+	links []string
+	// opening is the files the app was asked to play: see localfiles.go.
+	opening fileOpening
+	states  map[string]*sourceState
 	// active is the ID of the plugin whose music the app shows, or empty for
 	// NetEase's; sourcesOpen is the switcher's list showing; browses are the
 	// pages plugins make up, by source and page.
@@ -251,7 +254,7 @@ func Run() error {
 		podcasts:   map[pageKey]*podcastData{},
 		podcastTab: &podcastTab{},
 		searches:   map[route]*searchData{},
-		sources:    map[string]music.Source{netease.SourceID: netease.Source{}},
+		sources:    map[string]music.Source{netease.SourceID: netease.Source{}, local.SourceID: local.Source{}},
 		lyricAt:    -1,
 		queueAt:    -1,
 		cacheUsed:  -1,
@@ -264,6 +267,7 @@ func Run() error {
 		plugin.SetOpenURL(mygo.Shell.OpenExternal)
 		plugin.SetWebSignIn(a.showWebSignIn)
 		music.ImageHeaders = func(u *url.URL) map[string]string { return a.headers.image(u) }
+		music.Embedded = local.Cover
 		if code, data, ok := pluginDirs(); ok {
 			a.usePlugins(code, data)
 		}
@@ -348,8 +352,10 @@ func Run() error {
 	})
 	// Windows leaves an icon in the notification area after its app until
 	// the pointer passes over it.
-	// Before Run, so that it gets the link the app was started with.
+	// Before Run, so that they get the link or the files the app was started
+	// with.
 	mygo.App.OnOpenURL(a.linkOpened)
+	mygo.App.OnOpenFile(a.fileOpened)
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
 		if a.tray != nil {
 			a.tray.Destroy()

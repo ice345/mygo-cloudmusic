@@ -87,7 +87,7 @@ func (a *app) birdStage(c *ui.Context, lines []lyrics.Line, loaded bool, pos tim
 					a.lyricsFailedNote(c, birdAnswerSize(size))
 					return
 				}
-				ui.Text(c, "纯音乐，请欣赏").Font(birdFontZH).Lang("zh-Hans").FontSize(birdAnswerSize(size)).FontWeight(400).
+				ui.Text(c, a.noLyrics()).Font(birdFontZH).Lang("zh-Hans").FontSize(birdAnswerSize(size)).FontWeight(400).
 					LetterSpacing(birdAnswerSize(size) * 0.14).TextColor(birdAnswer)
 			})
 		})

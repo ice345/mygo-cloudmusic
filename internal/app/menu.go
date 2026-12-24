@@ -40,6 +40,9 @@ func (a *app) setMenu() {
 	mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
 		{Label: name, Submenu: appMenu},
 		{Label: "文件", Submenu: []*mygo.MenuItem{
+			{Label: "打开…", Accelerator: "CmdOrCtrl+O", Click: run(func() { a.openFiles(false) })},
+			{Label: "打开文件夹…", Accelerator: "CmdOrCtrl+Shift+O", Click: run(func() { a.openFiles(true) })},
+			mygo.Separator(),
 			{Label: "新建歌单…", Accelerator: "CmdOrCtrl+N", Click: run(func() {
 				a.showMain()
 				a.nowPlaying = false

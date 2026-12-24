@@ -518,7 +518,7 @@ func (a *app) lyricsPane(c *ui.Context, tr *music.Track, h float32) {
 				a.lyricsFailedNote(c, 24)
 				return
 			}
-			ui.Text(c, "纯音乐，请欣赏").FontSize(24).FontWeight(700).TextColor(white.Alpha(0.4))
+			ui.Text(c, a.noLyrics()).FontSize(24).FontWeight(700).TextColor(white.Alpha(0.4))
 		})
 		a.quietCard(c, dim, h*0.18)
 		return

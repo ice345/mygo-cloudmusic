@@ -35,9 +35,13 @@ func (a *app) songItems(tr music.Track, pid string) func(m *ui.Menu) {
 		if m.Item("复制歌名和歌手").Chosen() {
 			copyText(tr.Name + " - " + tr.ArtistNames())
 		}
-		m.Separator()
-		if m.Item("复制链接").Chosen() {
-			copyText(tr.URL)
+		fileItem(m, tr)
+		// A file of the listener's has no page to link to.
+		if tr.URL != "" {
+			m.Separator()
+			if m.Item("复制链接").Chosen() {
+				copyText(tr.URL)
+			}
 		}
 		// Its artists' and album's pages, those its source has.
 		linked := tr.Album.ID != ""

@@ -7,13 +7,84 @@
     "mygo-music",
     "mygo-music-dev"
   ],
+  "fileAssociations": [
+    {
+      "ext": [
+        "mp3"
+      ],
+      "name": "MP3 音频",
+      "mimeType": "audio/mpeg",
+      "role": "Viewer"
+    },
+    {
+      "ext": [
+        "flac"
+      ],
+      "name": "FLAC 音频",
+      "mimeType": "audio/flac",
+      "role": "Viewer"
+    },
+    {
+      "ext": [
+        "ogg",
+        "oga"
+      ],
+      "name": "Ogg 音频",
+      "mimeType": "audio/ogg",
+      "role": "Viewer"
+    },
+    {
+      "ext": [
+        "wav"
+      ],
+      "name": "WAV 音频",
+      "mimeType": "audio/vnd.wave",
+      "role": "Viewer"
+    },
+    {
+      "ext": [
+        "m4a",
+        "m4b"
+      ],
+      "name": "MPEG-4 音频",
+      "mimeType": "audio/mp4",
+      "role": "Viewer"
+    },
+    {
+      "ext": [
+        "aac"
+      ],
+      "name": "AAC 音频",
+      "mimeType": "audio/aac",
+      "role": "Viewer"
+    }
+  ],
   "updates": {
     "publicKey": "P0YkA2Buj/yiKkXYSzETdvWRlifUV4Rmld7uDrnfIv0=",
     "github": "ice345/mygo-cloudmusic"
   },
   "macos": {
     "icon": "icon/AppIcon.icon",
-    "minimumSystemVersion": "13.0"
+    "minimumSystemVersion": "13.0",
+    "infoPlist": {
+      "CFBundleDocumentTypes": [
+        {
+          "CFBundleTypeName": "音频",
+          "CFBundleTypeRole": "Viewer",
+          "LSHandlerRank": "Alternate",
+          "CFBundleTypeExtensions": [
+            "mp3",
+            "flac",
+            "ogg",
+            "oga",
+            "wav",
+            "m4a",
+            "m4b",
+            "aac"
+          ]
+        }
+      ]
+    }
   },
   "linux": {
     "comment": "第三方网易云音乐桌面客户端",

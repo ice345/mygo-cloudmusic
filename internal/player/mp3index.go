@@ -3,6 +3,7 @@ package player
 import (
 	"encoding/binary"
 	"math"
+	"time"
 )
 
 // An MP3 says nothing of its length, and where its frames start only one
@@ -183,4 +184,29 @@ func (h mp3Header) byteAt(t float64) float64 {
 		to = float64(h.toc[i+1])
 	}
 	return (from + (to-from)*(p-float64(i))) / 256
+}
+
+// MP3Length returns how long the MP3 at path is by what its first frame says,
+// without reading the rest, or 0 if it can't tell: enough for a list, until
+// it plays and its frames are counted.
+func MP3Length(path string) time.Duration {
+	dl, err := openFile(path)
+	if err != nil {
+		return 0
+	}
+	defer dl.Close()
+	start := findFrame(dl, id3Size(dl))
+	h := dl.peek(start, 4)
+	if frameSize(h) == 0 {
+		return 0
+	}
+	rate := rates[(h[2]>>2)&3]
+	switch (h[1] >> 3) & 3 {
+	case 2:
+		rate /= 2
+	case 0:
+		rate /= 4
+	}
+	samples := readMP3Header(dl, start, dl.size).samples
+	return time.Duration(float64(samples) / float64(rate) * float64(time.Second))
 }

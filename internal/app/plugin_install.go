@@ -303,10 +303,11 @@ func (a *app) removePlugin(p *plugin.Plugin) {
 	a.redraw()
 }
 
-// windowUp does what waits for the window: the links that came before it, and
-// the plugins' check for new versions, which then goes on as the days come.
+// windowUp does what waits for the window: the links and files that came before
+// it, and the plugins' check for new versions, which then goes on as the days come.
 func (a *app) windowUp() {
 	a.linksReady()
+	a.openWaiting()
 	a.keepCheckingPlugins()
 }
 

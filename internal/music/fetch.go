@@ -55,8 +55,26 @@ const placeholderSize = 600
 // as a source gives it or escaped, as a URL parsed and written again has it.
 var sizePlaceholder = regexp.MustCompile(`\{size\}|%7[Bb]size%7[Dd]`)
 
-// Fetch returns what's at url, of the web or a file://, such as a cover.
+// embeddedScheme is that of a picture inside an audio file: a file's URL after
+// it says which. (Added here, with EmbeddedURL and Embedded.)
+const embeddedScheme = "embedded:"
+
+// EmbeddedURL is the URL of the cover inside the audio file at path.
+func EmbeddedURL(path string) string { return embeddedScheme + FileURL(path) }
+
+// Embedded, when set, returns the cover inside the audio file at path.
+var Embedded func(path string) ([]byte, error)
+
+// Fetch returns what's at url, of the web, a file:// or embedded:, such as a
+// cover.
 func Fetch(u string) ([]byte, error) {
+	if in, ok := strings.CutPrefix(u, embeddedScheme); ok {
+		path, ok := PathOf(in)
+		if !ok || Embedded == nil {
+			return nil, errors.New("no such picture: " + u)
+		}
+		return Embedded(path)
+	}
 	if path, ok := PathOf(u); ok {
 		return os.ReadFile(path)
 	}
