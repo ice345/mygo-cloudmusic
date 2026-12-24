@@ -1,6 +1,7 @@
 package player
 
 import (
+	"context"
 	"errors"
 	"io"
 	"io/fs"
@@ -10,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -64,10 +66,12 @@ type Player struct {
 	out     *audio.Player
 	stream  stream
 	info    *music.Stream // what the current track streams
+	cover   []byte        // the current track's cover, for the system, once loaded
 	fade    fader
 	gain    float64 // the current track's normalizing gain
 	loading bool
-	playing bool // what the listener wants: false while paused
+	opening *opening // the song being opened while loading, to give up on
+	playing bool     // what the listener wants: false while paused
 	err     string
 	gen     int // counts loads, to drop the results of stale ones
 	// autoTries is how many times in a row the track was asked for again by
@@ -526,7 +530,9 @@ func (p *Player) TogglePlay() {
 	}
 	p.playing = true
 	if !p.seeking && !out.Playing() {
-		if out.Position() >= out.Duration()-time.Second {
+		// At its end, from its start; one whose length nothing says is never
+		// known to be there, and went back to its start after every pause.
+		if d := out.Duration(); d > 0 && out.Position() >= d-time.Second {
 			out.Seek(0)
 		}
 		out.Play()
@@ -645,11 +651,56 @@ func (p *Player) stop() {
 		// Paused first, it fades out over a few milliseconds, rather than
 		// stopping with a click.
 		out.Pause()
-		time.AfterFunc(100*time.Millisecond, out.Close)
+		s := p.stream
+		time.AfterFunc(100*time.Millisecond, func() {
+			out.Close()
+			// The decoder closes the song once it is done reading, which on a
+			// stalled network is once it stalls: its download goes now.
+			if s != nil {
+				dl, _ := s.source()
+				dl.Close()
+			}
+		})
+	}
+	if p.opening != nil {
+		// Not open yet: nothing else would let its download go before its
+		// first bytes come, or it stalls.
+		p.opening.cancel()
+		p.opening, p.loading = nil, false
 	}
 	p.out, p.stream, p.info = nil, nil, nil
 	p.seeking = false
 	p.fade.attach(nil, 1)
+}
+
+// opening is a song being opened, on a goroutine of its own, which the main
+// thread may give up on.
+type opening struct {
+	mu   sync.Mutex
+	dl   *download
+	gone bool
+}
+
+// started says the song comes as dl, and reports whether it is still
+// wanted: if not, dl is let go.
+func (o *opening) started(dl *download) bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.gone {
+		dl.Close()
+		return false
+	}
+	o.dl = dl
+	return true
+}
+
+func (o *opening) cancel() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.gone = true
+	if o.dl != nil {
+		o.dl.Close()
+	}
 }
 
 // load plays the track at order[at], skipping those that cannot play.
@@ -678,7 +729,7 @@ func (p *Player) loadSkipping(at, skipped int, play bool, from time.Duration) {
 	p.loading, p.playing, p.err = true, play, ""
 	p.awaiting = false
 	p.lyrics, p.lyricsLoaded, p.lyricsFailed = nil, false, false
-	p.pending = from
+	p.pending, p.cover = from, nil
 	p.announce(&t, nil)
 	p.refill()
 
@@ -687,7 +738,8 @@ func (p *Player) loadSkipping(at, skipped int, play bool, from time.Duration) {
 		if err == nil {
 			p.post(func() {
 				if gen == p.gen {
-					p.announce(&t, cover)
+					p.cover = cover
+					p.announce(p.track, cover)
 				}
 			})
 		}
@@ -699,20 +751,22 @@ func (p *Player) loadSkipping(at, skipped int, play bool, from time.Duration) {
 	if src != nil {
 		name = src.Info().Name
 	}
+	op := &opening{}
+	p.opening = op
 	go func() {
 		level := "exhigh"
 		if p.Quality != nil {
 			level = p.Quality()
 		}
-		info, s, err := p.open(src, t, level)
+		info, s, err := p.open(src, t, level, op)
 		p.post(func() {
-			if gen != p.gen {
+			if gen != p.gen || p.opening != op {
 				if s != nil {
 					s.Close()
 				}
 				return
 			}
-			p.loading = false
+			p.loading, p.opening = false, nil
 			if err != nil && stays(err) {
 				// Nothing says the track can't play: it stays, paused
 				// where it was, and plays when asked again (TogglePlay).
@@ -777,6 +831,9 @@ func (p *Player) loadSkipping(at, skipped int, play bool, from time.Duration) {
 				return
 			}
 			p.stream, p.info = s, info
+			if t.Duration <= 0 {
+				p.measured(s)
+			}
 			p.gain = normGain(info)
 			p.out = audio.NewPlayer(s)
 			// From its middle, as a session picked up again, it fades in.
@@ -806,6 +863,19 @@ func (p *Player) loadSkipping(at, skipped int, play bool, from time.Duration) {
 	}()
 }
 
+// measured gives the current track, whose source knows no length, that of
+// the audio s, for all that shows it: its row in the queue, the progress,
+// the system, and the session.
+func (p *Player) measured(s stream) {
+	n := s.Len()
+	if n <= 0 || s.SampleRate() <= 0 {
+		return
+	}
+	ms := n * 1000 / int64(s.SampleRate())
+	p.track.Duration, p.queue[p.order[p.at]].Duration = ms, ms
+	p.announce(p.track, p.cover)
+}
+
 // errNoSource says a track's source is gone: removed, or never installed.
 var errNoSource = errors.New("player: no such source")
 
@@ -819,7 +889,7 @@ func levelsOf(src music.Source) []string {
 
 // open opens track t's audio at quality: kept in the cache, or else
 // streamed into it, from where src says, and kept once it has all come in.
-func (p *Player) open(src music.Source, t music.Track, quality string) (*music.Stream, stream, error) {
+func (p *Player) open(src music.Source, t music.Track, quality string, op *opening) (*music.Stream, stream, error) {
 	if src == nil {
 		return nil, nil, errNoSource
 	}
@@ -848,6 +918,9 @@ func (p *Player) open(src music.Source, t music.Track, quality string) (*music.S
 		} else {
 			dl = p.Cache.download(t.Source, t.ID, info, levels)
 		}
+	}
+	if !op.started(dl) {
+		return nil, nil, context.Canceled
 	}
 	s, err := openStream(dl, t.Duration)
 	if err != nil {

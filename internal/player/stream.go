@@ -360,8 +360,9 @@ type stream interface {
 }
 
 // openStream opens the song dl fetches, MP3, FLAC, Ogg Vorbis, WAV, AAC, or
-// ALAC, FLAC or AAC in an MP4, as its first bytes say. An MP3 says nothing
-// of its length, nor does AAC still coming in: durationMs is it.
+// ALAC, FLAC or AAC in an MP4, as its first bytes say. An MP3 still coming in
+// says little of its length, and AAC nothing: durationMs is it, or 0 if its
+// source doesn't know.
 func openStream(dl *download, durationMs int64) (stream, error) {
 	dl.waitFor(12)
 	if head := dl.peek(0, 12); len(head) == 12 {
@@ -417,15 +418,19 @@ func openShared(dl *download, durationMs int64) (stream, error) {
 	return s, nil
 }
 
-// mp3Stream decodes a download for package audio, seeking by bytes: songs
-// are encoded at a constant bit rate, so time and bytes are in proportion.
-// It also measures the spectrum of what it decodes, for the visualizers.
+// mp3Stream decodes a download for package audio. A song all on disk seeks
+// to the very frame, by where each starts (mp3Index); one still coming in
+// seeks by bytes: a source's songs are encoded at a constant bit rate, so
+// time and bytes are in proportion, or as the song's own table says. It also
+// measures the spectrum of what it decodes, for the visualizers.
 type mp3Stream struct {
 	dl      *download
 	dec     *gomp3.Decoder
 	rate    int
-	frames  int64 // the song's length in frames, from its duration
+	frames  int64 // the song's length in frames, or 0 if nothing says
 	start   int64 // the first audio frame's byte, after the ID3 tag
+	index   *mp3Index
+	header  mp3Header
 	pos     int64 // the frame decoded next
 	skip    int   // bytes of decoded audio to drop after a seek
 	buf     []byte
@@ -443,6 +448,17 @@ func openMP3Stream(dl *download, durationMs int64) (*mp3Stream, error) {
 	s.dec, s.rate = dec, dec.SampleRate()
 	s.frames = durationMs * int64(s.rate) / 1000
 	s.start = id3Size(dl)
+	if dl.onDisk {
+		if s.index = indexMP3(dl, s.start); s.index != nil {
+			s.frames = s.index.count * s.index.per
+		}
+	}
+	if s.index == nil {
+		s.header = readMP3Header(dl, s.start, dl.size)
+		if s.frames <= 0 {
+			s.frames = s.header.samples
+		}
+	}
 	s.spec = newSpectrum(s.rate)
 	return s, nil
 }
@@ -460,7 +476,13 @@ func id3Size(dl *download) int64 {
 
 func (s *mp3Stream) SampleRate() int { return s.rate }
 func (s *mp3Stream) Channels() int   { return 2 }
-func (s *mp3Stream) Len() int64      { return s.frames }
+
+func (s *mp3Stream) Len() int64 {
+	if s.frames <= 0 {
+		return -1
+	}
+	return s.frames
+}
 
 func (s *mp3Stream) Read(dst []float32) (int, error) {
 	n := len(dst) / 2 * 4
@@ -501,13 +523,25 @@ func (s *mp3Stream) Read(dst []float32) (int, error) {
 const preroll = 4 * 1152
 
 func (s *mp3Stream) SetPosition(frame int64) error {
+	if s.index != nil {
+		// From a little before the MP3 frame it is in, dropping up to the
+		// very sample.
+		k, off := s.index.from(s.dl, frame/s.index.per)
+		dec, err := gomp3.NewDecoder(&downloadReader{d: s.dl, pos: off})
+		if err != nil {
+			return err
+		}
+		s.dec, s.pos = dec, frame
+		s.skip = int(frame-k*s.index.per) * 4
+		return nil
+	}
 	var off int64
 	if from := frame - preroll; from > 0 && s.frames > 0 {
 		size := s.dl.size
 		if size <= 0 {
 			size = s.dl.waitFor(math.MaxInt64)
 		}
-		off = s.start + int64(float64(size-s.start)*float64(from)/float64(s.frames))
+		off = s.start + int64(float64(size-s.start)*s.header.byteAt(float64(from)/float64(s.frames)))
 		off = findFrame(s.dl, off)
 	}
 	dec, err := gomp3.NewDecoder(&downloadReader{d: s.dl, pos: off})

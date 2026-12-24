@@ -48,6 +48,9 @@ func (a *app) scrubber(c *ui.Context, st *scrubState, track, fill ui.Color, heig
 	})
 	pressed := st.held
 	switch {
+	case dur <= 0:
+		// A length nothing says has nowhere to seek to.
+		st.active = false
 	case pressed:
 		st.active = true
 	case st.active:

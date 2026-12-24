@@ -61,7 +61,7 @@ func TestAPluginsSongPlays(t *testing.T) {
 	p := &Player{Cache: cache}
 
 	// On this machine.
-	_, s, err := p.open(src, music.Track{ID: music.FileURL(local), Source: "tone"}, "high")
+	_, s, err := p.open(src, music.Track{ID: music.FileURL(local), Source: "tone"}, "high", &opening{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestAPluginsSongPlays(t *testing.T) {
 	// On the web, twice.
 	web := music.Track{ID: srv.URL + "/song", Source: "tone"}
 	for i := range 2 {
-		info, s, err := p.open(src, web, "high")
+		info, s, err := p.open(src, web, "high", &opening{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -139,13 +139,13 @@ func TestDemoPluginSongPlaysFromAFolderNamedAsTheAppsIs(t *testing.T) {
 	}
 	defer src.Close()
 	p := &Player{Cache: NewCache(filepath.Join(t.TempDir(), "cache"), 1<<30)}
-	// An MP3 says nothing of its length: the track's duration is it.
-	_, s, err := p.open(src, music.Track{ID: "t1", Source: "demo", Duration: 3000}, "high")
+	// On disk, its length is its frames', whatever the track says: 194 of them.
+	_, s, err := p.open(src, music.Track{ID: "t1", Source: "demo", Duration: 3000}, "high", &opening{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if s.SampleRate() != 44100 || s.Len() != 3*44100 {
+	if s.SampleRate() != 44100 || s.Len() != 194*1152 {
 		t.Errorf("%d Hz, %d frames", s.SampleRate(), s.Len())
 	}
 
@@ -154,7 +154,7 @@ func TestDemoPluginSongPlaysFromAFolderNamedAsTheAppsIs(t *testing.T) {
 	if err := os.Remove(filepath.Join(folder, "tone.mp3")); err != nil {
 		t.Fatal(err)
 	}
-	_, _, err = p.open(src, music.Track{ID: "t1", Source: "demo"}, "high")
+	_, _, err = p.open(src, music.Track{ID: "t1", Source: "demo"}, "high", &opening{})
 	if !errors.Is(err, fs.ErrNotExist) || stays(err) {
 		t.Errorf("a missing tone: %v (stays %v)", err, stays(err))
 	}

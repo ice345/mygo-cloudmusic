@@ -32,7 +32,7 @@ func TestOpenPlaysAFileWhereItIs(t *testing.T) {
 		return &music.Stream{URL: music.FileURL(filepath.Join(dir, id)), Type: "wav", Quality: quality}, nil
 	}}
 
-	info, s, err := p.open(src, music.Track{ID: "tone.wav", Source: "fake"}, "high")
+	info, s, err := p.open(src, music.Track{ID: "tone.wav", Source: "fake"}, "high", &opening{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestOpenPlaysAFileWhereItIs(t *testing.T) {
 		t.Errorf("the cache took %v", entries)
 	}
 
-	if _, _, err := p.open(src, music.Track{ID: "gone.wav", Source: "fake"}, "high"); !os.IsNotExist(err) {
+	if _, _, err := p.open(src, music.Track{ID: "gone.wav", Source: "fake"}, "high", &opening{}); !os.IsNotExist(err) {
 		t.Errorf("a file that isn't there opened with %v", err)
 	}
 	if asked != 2 {
@@ -57,7 +57,7 @@ func TestOpenPlaysAFileWhereItIs(t *testing.T) {
 func TestOpenWithoutAStreamIsUnavailable(t *testing.T) {
 	p := &Player{}
 	src := &fakeSource{stream: func(id, quality string) (*music.Stream, error) { return nil, nil }}
-	if _, _, err := p.open(src, music.Track{ID: "1", Source: "fake"}, "high"); err != music.ErrUnavailable {
+	if _, _, err := p.open(src, music.Track{ID: "1", Source: "fake"}, "high", &opening{}); err != music.ErrUnavailable {
 		t.Errorf("opened with %v", err)
 	}
 }
@@ -154,7 +154,7 @@ func TestOpenPlaysAFileInFoldersOfAnyName(t *testing.T) {
 		src := &fakeSource{stream: func(id, quality string) (*music.Stream, error) {
 			return &music.Stream{URL: u, Type: "wav", Quality: quality}, nil
 		}}
-		_, s, err := p.open(src, music.Track{ID: "1", Source: "fake"}, "high")
+		_, s, err := p.open(src, music.Track{ID: "1", Source: "fake"}, "high", &opening{})
 		if err != nil {
 			t.Errorf("%s %q: %v", how, u, err)
 			continue
