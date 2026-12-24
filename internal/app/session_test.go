@@ -17,8 +17,8 @@ import (
 // woke the app, and redrew its window, every half minute even at rest.
 func TestSessionRestsWhilePaused(t *testing.T) {
 	var due []func()
-	defer func(after func(time.Duration, func())) { sessionAfter = after }(sessionAfter)
-	sessionAfter = func(_ time.Duration, fn func()) { due = append(due, fn) }
+	defer func(after func(time.Duration, func())) { mainAfter = after }(mainAfter)
+	mainAfter = func(_ time.Duration, fn func()) { due = append(due, fn) }
 
 	a := newTestApp()
 	a.pl.Changed = a.keepSession

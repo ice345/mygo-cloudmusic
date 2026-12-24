@@ -62,7 +62,7 @@ func (a *app) keepSession() {
 		return
 	}
 	a.sessionDue = true
-	sessionAfter(sessionEvery, func() {
+	mainAfter(sessionEvery, func() {
 		a.sessionDue = false
 		a.saveSession()
 		if a.pl.Playing() {
@@ -71,9 +71,9 @@ func (a *app) keepSession() {
 	})
 }
 
-// sessionAfter runs fn on the main thread after d, without redrawing a
+// mainAfter runs fn on the main thread after d, without redrawing a
 // window as Update would.
-var sessionAfter = func(d time.Duration, fn func()) {
+var mainAfter = func(d time.Duration, fn func()) {
 	time.AfterFunc(d, func() { mygo.RunOnMain(fn) })
 }
 

@@ -3,6 +3,7 @@ package app
 import (
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -136,7 +137,13 @@ func TestMenuOfAFile(t *testing.T) {
 	if slices.Contains(items, "复制链接") {
 		t.Errorf("a file has a link: %v", items)
 	}
-	if err := tt.ChooseMenuItem(items[len(items)-1]); err != nil {
+	// It is named for the file manager of the system.
+	showing := func(s string) bool { return strings.HasPrefix(s, "在") && strings.HasSuffix(s, "显示") }
+	show := slices.IndexFunc(items, showing)
+	if show < 0 {
+		t.Fatalf("nothing shows the file: %v", items)
+	}
+	if err := tt.ChooseMenuItem(items[show]); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -148,7 +155,7 @@ func TestMenuOfAFile(t *testing.T) {
 	if err := tt.Click("更多"); err != nil {
 		t.Fatal(err)
 	}
-	if got := tt.Menu(); !slices.Contains(got, "复制链接") || len(got) != 4 {
+	if got := tt.Menu(); !slices.Contains(got, "复制链接") || slices.ContainsFunc(got, showing) {
 		t.Errorf("NetEase's menu is %v", got)
 	}
 }

@@ -11,10 +11,15 @@ import (
 // copyText puts text on the clipboard; tests replace it.
 var copyText = func(text string) error { return mygo.Clipboard.Write(transfer.TextData(text)) }
 
-// songMenu is three dots that open the menu of tr.
+// songMenu is three dots that open the menu of tr, what plays, and of when
+// to stop.
 func (a *app) songMenu(c *ui.Context, tr music.Track, size float32, color ui.Color) ui.Element {
 	b := iconButton(c, iconMore, size, color, "更多")
-	b.Menu(a.songItems(tr, ""))
+	b.Menu(func(m *ui.Menu) {
+		a.songItems(tr, "")(m)
+		m.Separator()
+		m.Submenu("定时停止播放", a.sleepItems)
+	})
 	return b
 }
 

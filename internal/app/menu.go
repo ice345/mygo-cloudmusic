@@ -69,6 +69,7 @@ func (a *app) setMenu() {
 			mygo.Separator(),
 			{Label: "随机播放", Click: run(func() { a.pl.ToggleShuffle() })},
 			{Label: "切换循环模式", Click: run(func() { a.pl.CycleRepeat() })},
+			a.sleepMenu(run),
 			mygo.Separator(),
 			{Label: "正在播放", Accelerator: "CmdOrCtrl+L", Click: run(func() {
 				a.showMain()

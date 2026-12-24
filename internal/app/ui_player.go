@@ -374,6 +374,10 @@ func (a *app) playerBar(c *ui.Context) {
 		// The speed takes its room from the progress.
 		controls, middle = controls+speedWidth+4, middle-speedWidth-4
 	}
+	sleeping := a.sleeping()
+	if sleeping != "" {
+		controls, middle = controls+32+4, middle-32-4
+	}
 	ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Height(playerBarHeight).PaddingX(20).Gap(20).AlignItems(ui.Center).Children(func() {
 		// What plays.
 		ui.Row(c).Grow(1).Basis(0).MinWidth(150).Children(func() {
@@ -438,6 +442,9 @@ func (a *app) playerBar(c *ui.Context) {
 		ui.Row(c).Grow(1).Basis(0).MinWidth(controls).Justify(ui.End).AlignItems(ui.Center).Gap(4).Children(func() {
 			if episode {
 				a.speedButton(c, 12.5, p.muted)
+			}
+			if sleeping != "" {
+				iconButton(c.Key("sleep"), iconMoon, 16, p.accent, "定时停止播放").Tooltip("停止播放：" + sleeping).Menu(a.sleepItems)
 			}
 			lyr := p.muted
 			if a.nowPlaying {

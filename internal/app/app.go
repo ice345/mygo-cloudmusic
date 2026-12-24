@@ -69,6 +69,7 @@ type app struct {
 	deleting     deleteDialog      // whether to delete a playlist, asked
 	liked        map[trackKey]bool // the songs and episodes the listener likes, once known
 	toast        string            // a message to show once
+	sleep        sleepTimer        // when the music stops by itself
 	afterView    func()            // what waits for the frame to be drawn
 	picked       pickedUp          // the song a login picked up, waiting to play
 

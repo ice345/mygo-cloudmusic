@@ -95,6 +95,9 @@ type Player struct {
 	seekGen int
 
 	resyncing bool // keepSynced is due
+
+	resting   bool // fading out to pause (Rest)
+	stopAfter bool // to stop once the track playing ends
 }
 
 func New(post func(func())) *Player {
@@ -157,6 +160,10 @@ func (p *Player) announce(t *music.Track, artwork []byte) {
 }
 
 func (p *Player) ended() {
+	if p.resting || p.stopAfter {
+		p.rested()
+		return
+	}
 	if p.repeat == RepeatOne {
 		p.out.Seek(0)
 		p.out.Play()
@@ -509,6 +516,7 @@ func (p *Player) Jump(i int) {
 
 // TogglePlay pauses, fading out, or plays, fading in.
 func (p *Player) TogglePlay() {
+	p.resting = false
 	if p.out == nil {
 		switch {
 		case p.loading:
@@ -725,6 +733,7 @@ var refusalRetries = []time.Duration{3 * time.Second, 10 * time.Second, 30 * tim
 // skipping those that cannot play: skipped of them so far.
 func (p *Player) loadSkipping(at, skipped int, play bool, from time.Duration) {
 	p.stop()
+	p.resting = false
 	p.gen++
 	gen := p.gen
 	tries := p.autoTries

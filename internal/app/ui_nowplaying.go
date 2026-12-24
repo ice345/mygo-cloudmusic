@@ -205,6 +205,7 @@ func (a *app) nowPlayingBody(c *ui.Context, tr *music.Track, art *artwork, accen
 					} else {
 						qualityBadge(c, pl.Stream())
 					}
+					a.sleepNote(c)
 					ui.Spacer(c)
 					status := "-" + clock(pl.Duration()-pl.Position())
 					if pl.Loading() {
@@ -471,7 +472,8 @@ func (a *app) stageBar(c *ui.Context, tr *music.Track, art *artwork, accent ui.C
 				a.songMenu(c.Key("more"), *tr, 17, white.Alpha(0.6)).Margin(0, 0, 0, -10)
 			})
 			a.transport(c, white, white.Alpha(0.45), white, 22)
-			ui.Row(c).Grow(1).Basis(0).MinWidth(0).Justify(ui.End).Children(func() {
+			ui.Row(c).Grow(1).Basis(0).MinWidth(0).Gap(10).Justify(ui.End).AlignItems(ui.Center).Children(func() {
+				a.sleepNote(c)
 				ui.Text(c, clock(pl.Position())+" / "+clock(pl.Duration())).FontSize(11.5).FontFeatures("tnum").TextColor(white.Alpha(0.5))
 			})
 		})
