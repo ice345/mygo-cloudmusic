@@ -26,6 +26,7 @@ type Plugin struct {
 	// runs at a time and none outlives a Close. It isn't mu: the module's top
 	// level runs as it starts, and the host functions it calls take mu.
 	starting sync.Mutex
+	closed   bool // guarded by starting: it starts no more
 
 	mu       sync.Mutex // guards what follows
 	settings map[string]string

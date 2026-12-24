@@ -529,3 +529,24 @@ export async function signIn() {
 		t.Fatalf("closed: %v", err)
 	}
 }
+
+// A call that comes after a plugin is closed, as one on its way when the
+// listener removed it, fails rather than starting it again: its programs
+// would run on with nobody to stop them. Allowing it programs, or taking
+// that back, only starts it over.
+func TestClosedPluginStaysClosed(t *testing.T) {
+	p := inline(t, `{"id":"x","name":"x"}`, `export function suggest() { return ["a"]; }`)
+	if err := p.Grant(true); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := p.Suggest(""); err != nil || len(got) != 1 {
+		t.Fatalf("after it was let start programs: %v, %v", got, err)
+	}
+	p.Close()
+	if _, err := p.Suggest(""); !errors.Is(err, errClosed) {
+		t.Errorf("closed, it answered: %v", err)
+	}
+	if p.current() != nil {
+		t.Error("closed, it runs again")
+	}
+}

@@ -89,15 +89,26 @@ func Discover(dir, dataDir string) []*Plugin {
 // taking it back ends the programs it started.
 func (p *Plugin) Grant(on bool) error {
 	err := p.keepGranted(on)
-	p.Close()
+	p.stop(false)
 	return err
 }
 
-// Close stops the plugin, and the programs it started.
-func (p *Plugin) Close() {
+// errClosed is a call of a plugin that was closed.
+var errClosed = errors.New("the plugin is closed")
+
+// Close stops the plugin, and the programs it started, for good: it is
+// removed, replaced by another version, or the app is quitting. A call that
+// comes after, as one on its way when the listener removed the plugin, would
+// otherwise start it again, with nobody left to stop it.
+func (p *Plugin) Close() { p.stop(true) }
+
+// stop stops the plugin and the programs it started: for good, or until it is
+// next used.
+func (p *Plugin) stop(forGood bool) {
 	p.CancelSignIn()
 	p.starting.Lock()
 	defer p.starting.Unlock()
+	p.closed = p.closed || forGood
 	p.mu.Lock()
 	v := p.vm
 	p.vm = nil
@@ -159,6 +170,9 @@ func (p *Plugin) running() (*vm, error) {
 	}
 	p.starting.Lock()
 	defer p.starting.Unlock()
+	if p.closed {
+		return nil, errClosed
+	}
 	if v := p.current(); v != nil {
 		return v, nil
 	}
