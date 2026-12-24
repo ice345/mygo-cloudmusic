@@ -83,7 +83,7 @@ Checked by hand, by the listener, on a Mac, 2026-11-25: with upstream's demo plu
 - **Structure.** Split the notch's state into an explicit mode; give `app` a constructor that tests share; one `lyrics.Source(texts)` conversion; caption sizes in one place.
 - **Tests.** Seams read before goroutines start, so `-race` passes; the player's network behind seams, so the unit run makes no requests; frame tests that need NetEase behind `LIVE` (with it set on 2026-11-24, `TestBackdropDriftFrames` and `TestSmokeFrames` failed: a signed-out search for 春日影 MyGO found no songs); the wall tests shorter. One `internal/app` run of about a dozen failed on Linux on 2026-11-17, its output not kept: likely a late goroutine from a test seam. Keep the output the next time it happens.
 - **Dependencies.** MyGo is v0.10.0, a tagged release (2026-11-24; `go tool mygo migrate-ui` had nothing to change). The README asks for Go 1.27.3.
-- **Platforms.** Decide whether Windows and Linux get a compact lyrics surface, or say the notch is macOS only. The notch picks the display with a notch (`safeAreaInsets`), not `screens[0]`.
+- **Platforms.** Decide whether Windows and Linux get a compact lyrics surface, or say the notch is macOS only. ~~The notch picks the display with a notch (`safeAreaInsets`), not `screens[0]`~~: done 2026-12-25 (`notchScreen`), not yet seen on an external display.
 - **Accessibility.** A real disabled state for the notch-lyrics control; Reduce Motion in the foot band.
 - **The website.** Point it at this repository, or remove it.
 - **P3, once verified.** Publishing the playback rate during a stall; the Cantonese rule on more songs; podcast captions under the notch; signing with this repository's own Developer ID.

@@ -455,3 +455,20 @@ func TestNotchWindowFollowsTheWord(t *testing.T) {
 		t.Errorf("at the start the window starts at %.1f", off)
 	}
 }
+
+// The notch goes where the camera housing is, though another display has the
+// menu bar, as a big one beside a laptop does; without one, where the menu bar
+// is. It went on the first display, and drew a notch of its own there.
+func TestNotchGoesToTheHousing(t *testing.T) {
+	big := screen{0, 0, 2560, 1440, 0}
+	laptop := screen{-1470, 100, 1470, 956, 32}
+	if i, left, top := notchScreen([]screen{big, laptop}); i != 1 || left != -1470 || top != 384 {
+		t.Errorf("beside a big display: screen %d at %v, %v", i, left, top)
+	}
+	if i, left, top := notchScreen([]screen{big, {2560, 0, 1920, 1080, 0}}); i != 0 || left != 0 || top != 0 {
+		t.Errorf("two without a housing: screen %d at %v, %v", i, left, top)
+	}
+	if i, _, _ := notchScreen(nil); i != -1 {
+		t.Errorf("no display: screen %d", i)
+	}
+}

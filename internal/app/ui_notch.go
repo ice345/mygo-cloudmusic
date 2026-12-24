@@ -135,7 +135,7 @@ func (n *notch) watch() {
 	}
 }
 
-// measure finds the housing of the display with the menu bar.
+// measure finds the housing of the display that has one.
 func (n *notch) measure() {
 	n.w0, n.h0, n.real = 200, 32, false
 	if w, h, ok := notchSize(); ok {
@@ -149,9 +149,13 @@ func (n *notch) measure() {
 	}
 }
 
-// place centers the window at the top of the display with the menu bar,
-// where the pointer finds it.
+// place centers the window at the top of the notch's display, where the
+// pointer finds it.
 func (n *notch) place() {
+	if left, top, w, ok := notchPlace(); ok {
+		n.screenX, n.screenY = float32(left)+(float32(w)-n.winW)/2, float32(top)
+		return
+	}
 	d := mygo.Screen.PrimaryDisplay()
 	n.screenX = float32(d.Bounds.X) + (float32(d.Bounds.Width)-n.winW)/2
 	n.screenY = float32(d.Bounds.Y)

@@ -19,26 +19,31 @@ type nsRect struct {
 }
 type nsEdgeInsets struct{ Top, Left, Bottom, Right float64 }
 
-// notchSize returns the size of the camera housing of the display with the
-// menu bar in points, or false if it has none.
+// notchSize returns the size of the camera housing in points, or false if no
+// display has one.
 func notchSize() (w, h float64, ok bool) {
-	s := menuBarScreen()
-	if s == 0 || !objc.Send[bool](s, objc.RegisterName("respondsToSelector:"), objc.RegisterName("safeAreaInsets")) {
-		return 0, 0, false
-	}
-	insets := objc.Send[nsEdgeInsets](s, objc.RegisterName("safeAreaInsets"))
-	if insets.Top <= 0 {
+	s, _, _ := notchDisplay()
+	top := housingOf(s)
+	if top <= 0 {
 		return 0, 0, false
 	}
 	frame := objc.Send[nsRect](s, objc.RegisterName("frame"))
 	left := objc.Send[nsRect](s, objc.RegisterName("auxiliaryTopLeftArea"))
 	right := objc.Send[nsRect](s, objc.RegisterName("auxiliaryTopRightArea"))
-	return frame.Size.W - left.Size.W - right.Size.W, insets.Top, true
+	return frame.Size.W - left.Size.W - right.Size.W, top, true
 }
 
-// menuBarHeight returns the height of the menu bar of the display with it.
+// housingOf returns how much of the top of a screen its camera housing takes.
+func housingOf(s objc.ID) float64 {
+	if s == 0 || !objc.Send[bool](s, objc.RegisterName("respondsToSelector:"), objc.RegisterName("safeAreaInsets")) {
+		return 0
+	}
+	return objc.Send[nsEdgeInsets](s, objc.RegisterName("safeAreaInsets")).Top
+}
+
+// menuBarHeight returns the height of the menu bar over the notch's display.
 func menuBarHeight() float64 {
-	s := menuBarScreen()
+	s, _, _ := notchDisplay()
 	if s == 0 {
 		return 0
 	}
@@ -88,11 +93,11 @@ func surfaceView(v objc.ID) objc.ID {
 	return 0
 }
 
-// pinToTop moves a window of w×h points to the top middle of the display
-// with the menu bar, over the menu bar, where AppKit would
-// not otherwise let a window go.
+// pinToTop moves a window of w×h points to the top middle of the notch's
+// display, over the menu bar, where AppKit would not otherwise let a window
+// go.
 func pinToTop(handle uintptr, w, h float64) {
-	screen := menuBarScreen()
+	screen, _, _ := notchDisplay()
 	if screen == 0 {
 		return
 	}
@@ -101,13 +106,33 @@ func pinToTop(handle uintptr, w, h float64) {
 	objc.ID(handle).Send(objc.RegisterName("setFrame:display:"), r, true)
 }
 
-// menuBarScreen returns the screen with the menu bar: the first.
-func menuBarScreen() objc.ID {
-	screens := objc.ID(objc.GetClass("NSScreen")).Send(objc.RegisterName("screens"))
-	if objc.Send[uint](screens, objc.RegisterName("count")) == 0 {
-		return 0
+// notchDisplay returns the screen the notch goes on (notchScreen), 0 for none,
+// and its top left corner.
+func notchDisplay() (id objc.ID, left, top float64) {
+	list := objc.ID(objc.GetClass("NSScreen")).Send(objc.RegisterName("screens"))
+	var ids []objc.ID
+	var screens []screen
+	for i := range objc.Send[uint](list, objc.RegisterName("count")) {
+		s := list.Send(objc.RegisterName("objectAtIndex:"), i)
+		f := objc.Send[nsRect](s, objc.RegisterName("frame"))
+		ids = append(ids, s)
+		screens = append(screens, screen{f.Origin.X, f.Origin.Y, f.Size.W, f.Size.H, housingOf(s)})
 	}
-	return screens.Send(objc.RegisterName("objectAtIndex:"), uint(0))
+	i, left, top := notchScreen(screens)
+	if i < 0 {
+		return 0, 0, 0
+	}
+	return ids[i], left, top
+}
+
+// notchPlace returns where the notch's display is: its top left corner, from
+// that of the first, and its width.
+func notchPlace() (left, top, w float64, ok bool) {
+	s, left, top := notchDisplay()
+	if s == 0 {
+		return 0, 0, 0, false
+	}
+	return left, top, objc.Send[nsRect](s, objc.RegisterName("frame")).Size.W, true
 }
 
 // windowFrame returns a window's frame, for checking where it went.
