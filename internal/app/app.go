@@ -116,6 +116,7 @@ type app struct {
 	npChangedAt time.Time // when it last opened or closed
 	npPane      int       // paneLyrics, paneQueue, paneStage, paneComments, paneProgram or paneCaptions
 	npPaneTop   float32   // how far the cover beside the pane starts below its top
+	npPaneW     float32   // how wide the pane is
 	lyricScroll ui.ScrollState
 	lyricGlide  lyricGlide
 	lyricAt     int
@@ -123,14 +124,15 @@ type app struct {
 	// lyricRows are the rows last laid out under the lines. When they
 	// change, lyricPin is where the line sung sat, and lyricReaim counts
 	// the frames waited until the new layout can be told from that.
-	lyricRows  lyricRows
-	lyricPin   float32
-	lyricPinOn bool
-	lyricReaim int
-	queueList  ui.ListState
-	queueAt    int // the row of the queue pane last scrolled to, -1 while it is hidden
-	comments   commentState
-	tabCount   rollState // the count on the comments' tab, as it rolls
+	lyricRows   lyricRows
+	lyricPin    float32
+	lyricPinOn  bool
+	lyricReaim  int
+	lyricBreaks listBreaks
+	queueList   ui.ListState
+	queueAt     int // the row of the queue pane last scrolled to, -1 while it is hidden
+	comments    commentState
+	tabCount    rollState // the count on the comments' tab, as it rolls
 
 	fmMode        int    // the FM mode chosen, in fmModes
 	radioStarting string // the radio asked for its first songs, or ""

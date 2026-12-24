@@ -228,8 +228,8 @@ func (a *app) nowPlayingBody(c *ui.Context, tr *music.Track, art *artwork, accen
 				// with the pointer, so they sit out of the flow, never over it.
 				b := pane.LayoutBounds()
 				if b.H > 0 && coverTop > 0 {
-					if top := max(coverTop-b.Y, npTabsHeight+8); top != a.npPaneTop {
-						a.npPaneTop = top
+					if top := max(coverTop-b.Y, npTabsHeight+8); top != a.npPaneTop || b.W != a.npPaneW {
+						a.npPaneTop, a.npPaneW = top, b.W
 						c.AnimationFrame()
 					}
 				} else {
@@ -550,7 +550,7 @@ func (a *app) lyricsPane(c *ui.Context, tr *music.Track, h float32) {
 		scroll.Invisible()
 	}
 	defer a.quietCard(c, dim, h*0.18)
-	a.timedLines(c, scroll, lines, pos, cur, lag, linesStyle{size: 30, weight: 800, lineHeight: 1.25, quiet: quiet}, nil)
+	a.timedLines(c, scroll, lines, pos, cur, lag, linesStyle{size: 30, weight: 800, lineHeight: 1.25, quiet: quiet, phrases: a.npPaneW - 8 - 2*12}, nil)
 }
 
 // The 歌词 list's captions, under the line sung: the reading quieter than
@@ -565,12 +565,15 @@ var (
 type lyricRows struct{ translation, reading bool }
 
 // linesStyle is how timedLines sets its lines: the size, weight and
-// leading of their type; quiet nearly hides them, under a hot comment.
+// leading of their type; quiet nearly hides them, under a hot comment; and
+// phrases, if set, is how wide they are, to break those that are longer
+// between phrases (listBreaks).
 type linesStyle struct {
 	size       float32
 	weight     int
 	lineHeight float32
 	quiet      bool
+	phrases    float32
 }
 
 // lyricsFailedNote says, at size, that the lyrics did not come, with a
@@ -615,6 +618,7 @@ func (a *app) timedLines(c *ui.Context, scroll ui.Element, lines []lyrics.Line, 
 					scale = 1
 				}
 				line.TransformOrigin(0, 0.5).AnimatePose(ui.Pose{Scale: scale}, ui.Animation{Spring: ui.SpringOptions{Duration: 600 * time.Millisecond, Bounce: 0.1}})
+				starts := a.lyricBreaks.of(c, lines, i, st)
 				line.Children(func() {
 					// The line fades as a pose, in frames that only paint, rather
 					// than building the view at the display's rate as it does.
@@ -628,9 +632,14 @@ func (a *app) timedLines(c *ui.Context, scroll ui.Element, lines []lyrics.Line, 
 						if on && len(l.Words) > 0 {
 							// The line sung lights up word by word as it is sung.
 							ui.RichText(c.Key("words")).Lang(l.Lang).FontSize(st.size).FontWeight(st.weight).LineHeight(st.lineHeight).LetterSpacing(-0.4).Children(func() {
-								for wi, wd := range l.Words {
+								for ri, r := range chorusRuns(l.Words, starts) {
+									if r.word < 0 {
+										ui.Text(c.Key(ri), r.text)
+										continue
+									}
+									wd := l.Words[r.word]
 									lit := clamp01(float32((pos - wd.Start).Seconds() / max(0.05, (wd.End-wd.Start).Seconds())))
-									ui.Text(c.Key(wi), wd.Text).TextColor(white.Alpha(0.38 + 0.62*lit))
+									ui.Text(c.Key(ri), r.text).TextColor(white.Alpha(0.38 + 0.62*lit))
 								}
 							})
 							if pl.Playing() {
@@ -638,7 +647,7 @@ func (a *app) timedLines(c *ui.Context, scroll ui.Element, lines []lyrics.Line, 
 								c.After(40 * time.Millisecond)
 							}
 						} else {
-							ui.Text(c, l.Text).Lang(l.Lang).FontSize(st.size).FontWeight(st.weight).LineHeight(st.lineHeight).LetterSpacing(-0.4).TextColor(white)
+							ui.Text(c, brokenAt(l.Text, starts)).Lang(l.Lang).FontSize(st.size).FontWeight(st.weight).LineHeight(st.lineHeight).LetterSpacing(-0.4).TextColor(white)
 						}
 						if reading := a.lyricReading(l); reading != "" {
 							ui.Text(c, reading).FontSize(max(15, st.size*0.34)).FontWeight(500).TextColor(listReading).Margin(st.size*0.1, 0, 0, 0)

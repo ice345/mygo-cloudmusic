@@ -244,7 +244,11 @@ func (a *app) stageCaption(c *ui.Context, l *lyrics.Line, shown, w float32) {
 	if reading == "" && translation == "" {
 		return
 	}
-	ui.Column(c.Key(lineKey(l))).AlignItems(ui.Center).Gap(4).MaxWidth(w*0.72).Opacity(shown).Translate(0, 6*(1-shown)).Children(func() {
+	rise := 6 * (1 - shown)
+	if c.Preferences().ReduceMotion {
+		rise = 0 // it only fades
+	}
+	ui.Column(c.Key(lineKey(l))).AlignItems(ui.Center).Gap(4).MaxWidth(w*0.72).Opacity(shown).Translate(0, rise).Children(func() {
 		if reading != "" {
 			rows, _ := breakRows(c, reading, "", 2, w*0.72, ui.Span{Size: 16, Weight: 500})
 			ui.Text(c, rows).FontSize(16).FontWeight(500).TextColor(footReading).TextAlign(ui.Center).NoWrap()

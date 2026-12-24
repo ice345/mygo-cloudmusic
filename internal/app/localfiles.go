@@ -106,9 +106,13 @@ func (a *app) takeFiles(c *ui.Context, root ui.Element) {
 	if paths := root.DroppedFiles(); len(paths) > 0 {
 		a.playFiles(paths)
 	}
-	if !root.FileDragOver() {
-		return
+	if root.FileDragOver() {
+		a.dropHint(c)
 	}
+}
+
+// dropHint says, over the window, what letting the files go does.
+func (a *app) dropHint(c *ui.Context) {
 	ui.Box(c.Key("drop")).Absolute().Top(0).Left(0).Right(0).Bottom(0).PassThrough().Center().
 		Background(ui.RGBA(0, 0, 0, 0.45)).Children(func() {
 		ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(14, 22).Radius(16).Background(a.pal.accent).Children(func() {

@@ -44,7 +44,7 @@ Priorities: **P0** blocks a release. **P1** wrong in normal use. **P2** worth do
 | 青鸟's translation arrives after its line, and answers from the right | P1 | `ui_stage_bird.go`, `birdCaptions` | done, `aee62b8` |
 | `settings.json` written to a temporary file and renamed | P2 | `settings.go`, `save` | done, `7033602` |
 | A cover that failed on the network is asked for again after a while | P2 | `artwork.go`, `get`: after a minute | done, `7033602` |
-| Downloads stop when their track does, and give up when stalled | P2 | `player.go`, `stop`; `stream.go` | stalls give up after 30 s: done, `7033602`. Closing at `stop` left: `out.Close` may already close the stream; unverified |
+| Downloads stop when their track does, and give up when stalled | P2 | `player.go`, `stop`; `stream.go` | stalls give up after 30 s: done, `7033602`. Closing at `stop`: done 2026-12-25, a song still opening or stalled held its download |
 | The notch's levels at 30 frames a second | P2 | `ui_notch.go`, `ui_pages.go`, `barFrame` | done, `7033602` |
 
 ## 4. Typography and 青鸟, for 0.1.28
@@ -56,7 +56,7 @@ Priorities: **P0** blocks a release. **P1** wrong in normal use. **P2** worth do
 | 青鸟 v2: one glass for every cover, captions at 4.5:1, the answer at the line's right edge and 0.4 s after the first word, a Korean serif | `ui_stage_bird.go`, `backdrop.go` | done, `aee62b8` |
 | One hierarchy by role for the reading and the translation, at 4.5:1, the translation `zh-Hans`: the foot band and 歌词 | `stageCaption`, `timedLines` ([`lyrics.md`](lyrics.md#where-they-show)) | done, `29942ff` |
 | Under the notch: the translation whenever on; three rows with both; a window over the word sung | `stripRows`, `stripWindow` ([`notch.md`](notch.md)) | done, `f5db54e`; on the Mac checklist (§2) |
-| The 歌词 list broken between phrases too | `timedLines` | open: its width is known only after layout |
+| The 歌词 list broken between phrases too | `timedLines`, `listBreaks` | done 2026-12-25, over up to four rows, the same before a line is sung and while it is; its width is the pane's of the frame before |
 | The captions over the fog, which is lighter than 4.5:1 allows | `fogColors` | open, P3: the fog is an experiment, off by default |
 
 ## 5. 和鸣, a style after 『響け！ユーフォニアム』, for 0.1.28
@@ -84,7 +84,7 @@ Checked by hand, by the listener, on a Mac, 2026-11-25: with upstream's demo plu
 - **Tests.** Seams read before goroutines start, so `-race` passes; the player's network behind seams, so the unit run makes no requests; frame tests that need NetEase behind `LIVE` (with it set on 2026-11-24, `TestBackdropDriftFrames` and `TestSmokeFrames` failed: a signed-out search for 春日影 MyGO found no songs); the wall tests shorter. One `internal/app` run of about a dozen failed on Linux on 2026-11-17, its output not kept: likely a late goroutine from a test seam. Keep the output the next time it happens.
 - **Dependencies.** MyGo is v0.10.0, a tagged release (2026-11-24; `go tool mygo migrate-ui` had nothing to change). The README asks for Go 1.27.3.
 - **Platforms.** Decide whether Windows and Linux get a compact lyrics surface, or say the notch is macOS only. ~~The notch picks the display with a notch (`safeAreaInsets`), not `screens[0]`~~: done 2026-12-25 (`notchScreen`), not yet seen on an external display.
-- **Accessibility.** A real disabled state for the notch-lyrics control; Reduce Motion in the foot band.
+- **Accessibility.** ~~A real disabled state for the notch-lyrics control; Reduce Motion in the foot band~~: done 2026-12-25.
 - **The website.** Point it at this repository, or remove it.
 - **P3, once verified.** Publishing the playback rate during a stall; the Cantonese rule on more songs; podcast captions under the notch; signing with this repository's own Developer ID.
 

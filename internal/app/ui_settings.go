@@ -119,16 +119,9 @@ func (a *app) settingsView(c *ui.Context) {
 						choice = 0
 					}
 					labels := []string{"关", "1 行", "2 行", "3 行"}
-					// Unavailable while the notch is off: the strip has
-					// nowhere to hang.
-					if !s.Notch {
-						frozen := choice
-						ui.Box(c).Opacity(0.4).Children(func() {
-							segmented(c.Key("notch-lyrics"), &frozen, labels...)
-						})
-						return
-					}
-					if segmented(c.Key("notch-lyrics"), &choice, labels...) {
+					// Not while the notch is off: the strip has nowhere to
+					// hang.
+					if segmentedIf(c.Key("notch-lyrics"), s.Notch, &choice, labels...) {
 						s.NotchLyrics = choice
 						a.changed()
 					}
