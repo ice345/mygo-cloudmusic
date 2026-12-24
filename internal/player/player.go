@@ -38,6 +38,9 @@ type Player struct {
 	// Normalize reports whether to even out the loudness of tracks, as
 	// the settings say.
 	Normalize func() bool
+	// Speed returns how fast to play a track, as the settings say; nil plays
+	// all as they were recorded.
+	Speed func(t *music.Track) float64
 	// Cache keeps the songs played, if set.
 	Cache *Cache
 	// Changed, if set, hears that what plays, where it is or whether it
@@ -90,6 +93,8 @@ type Player struct {
 	seeking bool
 	seekTo  time.Duration
 	seekGen int
+
+	resyncing bool // keepSynced is due
 }
 
 func New(post func(func())) *Player {
@@ -130,6 +135,7 @@ func (p *Player) sync() {
 		state = mygo.PlaybackPlaying
 	}
 	mygo.NowPlaying.SetPlayback(state, p.Position())
+	p.keepSynced()
 }
 
 // announce shows the system the track, and its cover once loaded.
@@ -836,6 +842,7 @@ func (p *Player) loadSkipping(at, skipped int, play bool, from time.Duration) {
 			}
 			p.gain = normGain(info)
 			p.out = audio.NewPlayer(s)
+			p.setSpeed()
 			// From its middle, as a session picked up again, it fades in.
 			level := 1.0
 			if p.pending > 0 {

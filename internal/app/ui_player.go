@@ -126,7 +126,7 @@ func (a *app) scrubber(c *ui.Context, st *scrubState, track, fill ui.Color, heig
 			// Again when the fill has moved a pixel of the screen, which
 			// takes a good part of a second, rather than every frame.
 			perPixel := dur / float64(r.W*p.Scale())
-			p.After(max(16*time.Millisecond, secs(perPixel)))
+			p.After(max(16*time.Millisecond, a.heardIn(secs(perPixel))))
 		}
 	})
 	return s
@@ -172,7 +172,7 @@ func drawSmoke(p *ui.Painter, x, y float32, now time.Time, loud float32, color u
 func (a *app) tickTimes(c *ui.Context) {
 	if a.pl.Playing() && a.pl.Ready() {
 		pos := a.pl.Position()
-		c.After(time.Second - pos%time.Second + 10*time.Millisecond)
+		c.After(a.heardIn(time.Second-pos%time.Second) + 10*time.Millisecond)
 	}
 }
 
@@ -315,6 +315,10 @@ func (a *app) volumeSlider(c *ui.Context, color, track ui.Color, width float32) 
 // transport is the row of controls: shuffle, previous, play, next, repeat.
 func (a *app) transport(c *ui.Context, color, dim, on ui.Color, size float32) {
 	pl := a.pl
+	if tr := a.current(); tr != nil && isEpisode(tr) {
+		a.episodeTransport(c, color, size)
+		return
+	}
 	ui.Row(c).Gap(size * 0.5).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
 		shuffle := dim
 		if pl.Shuffle() {
@@ -364,7 +368,12 @@ func (a *app) playerBar(c *ui.Context) {
 	// The controls keep the middle, between sides that share what is left:
 	// narrower, the middle gives up to 140 DIPs, and what plays keeps room
 	// for its cover, some of its title and its heart.
-	const controls = 3*32 + 2*4 // lyrics, queue and the speaker
+	controls, middle := float32(3*32+2*4), float32(300) // lyrics, queue and the speaker
+	episode := tr != nil && isEpisode(tr)
+	if episode {
+		// The speed takes its room from the progress.
+		controls, middle = controls+speedWidth+4, middle-speedWidth-4
+	}
 	ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Height(playerBarHeight).PaddingX(20).Gap(20).AlignItems(ui.Center).Children(func() {
 		// What plays.
 		ui.Row(c).Grow(1).Basis(0).MinWidth(150).Children(func() {
@@ -416,7 +425,7 @@ func (a *app) playerBar(c *ui.Context) {
 		})
 
 		// Controls over the progress.
-		ui.Column(c).Width(440).Shrink(1).MinWidth(300).Gap(0).AlignItems(ui.Stretch).Children(func() {
+		ui.Column(c).Width(440).Shrink(1).MinWidth(middle).Gap(0).AlignItems(ui.Stretch).Children(func() {
 			a.transport(c, p.text, p.muted, p.accent, 18)
 			ui.Row(c).Gap(10).AlignItems(ui.Center).Margin(-4, 0, 0, 0).Children(func() {
 				ui.Text(c, clock(pl.Position())).FontSize(10.5).FontFeatures("tnum").TextColor(p.faint).Width(34).TextAlign(ui.End)
@@ -427,6 +436,9 @@ func (a *app) playerBar(c *ui.Context) {
 
 		// Lyrics and volume.
 		ui.Row(c).Grow(1).Basis(0).MinWidth(controls).Justify(ui.End).AlignItems(ui.Center).Gap(4).Children(func() {
+			if episode {
+				a.speedButton(c, 12.5, p.muted)
+			}
 			lyr := p.muted
 			if a.nowPlaying {
 				lyr = p.accent

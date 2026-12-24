@@ -199,7 +199,12 @@ func (a *app) nowPlayingBody(c *ui.Context, tr *music.Track, art *artwork, accen
 				ui.Row(c).Height(16).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, clock(pl.Position())).FontSize(11).FontFeatures("tnum").TextColor(white.Alpha(0.5))
 					ui.Spacer(c)
-					qualityBadge(c, pl.Stream())
+					if isEpisode(tr) {
+						// Beside the title, it left a long one a few characters.
+						a.speedButton(c, 12.5, white.Alpha(0.75))
+					} else {
+						qualityBadge(c, pl.Stream())
+					}
 					ui.Spacer(c)
 					status := "-" + clock(pl.Duration()-pl.Position())
 					if pl.Loading() {

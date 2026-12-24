@@ -57,7 +57,7 @@ func (a *app) captionsPane(c *ui.Context, tr *music.Track, h float32) {
 	}
 	if pl.Playing() {
 		if i := lyrics.Index(lines, pos); i+1 < len(lines) {
-			c.After(lines[i+1].At - pos + 20*time.Millisecond)
+			c.After(a.heardIn(lines[i+1].At-pos) + 20*time.Millisecond)
 		}
 	}
 	if key := keyOf(tr); a.lyricTrack != key {

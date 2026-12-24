@@ -62,6 +62,8 @@ func (a *app) setMenu() {
 			{Label: "播放/暂停", Click: run(func() { a.pl.TogglePlay() })},
 			{Label: "下一首", Accelerator: "CmdOrCtrl+Right", Click: run(func() { a.pl.Next() })},
 			{Label: "上一首", Accelerator: "CmdOrCtrl+Left", Click: run(func() { a.pl.Prev() })},
+			{Label: "前进 30 秒", Accelerator: "CmdOrCtrl+Alt+Right", Click: run(func() { a.pl.Skip(skipForward) })},
+			{Label: "后退 15 秒", Accelerator: "CmdOrCtrl+Alt+Left", Click: run(func() { a.pl.Skip(-skipBack) })},
 			mygo.Separator(),
 			{Label: "喜欢/取消喜欢", Accelerator: "CmdOrCtrl+D", Click: run(a.likeCurrent)},
 			mygo.Separator(),

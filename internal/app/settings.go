@@ -54,6 +54,9 @@ type settings struct {
 	StageSparks bool `json:"stageSparks,omitempty"`
 	// Volume is where the volume was left, from 0 to 1.
 	Volume float64 `json:"volume"`
+	// EpisodeSpeed is how fast episodes of podcasts play, 0 as 1. Songs
+	// always play as they were recorded.
+	EpisodeSpeed float64 `json:"episodeSpeed,omitempty"`
 	// Normalize evens out the loudness of tracks, by what NetEase
 	// measured of each.
 	Normalize bool `json:"normalize"`
