@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	xdraw "golang.org/x/image/draw"
 
 	"netease-music-mygo/internal/lyrics"
 	"netease-music-mygo/internal/netease"
@@ -181,7 +183,7 @@ func TestBirdFrames(t *testing.T) {
 		if tint != (ui.Color{}) {
 			img := image.NewRGBA(image.Rect(0, 0, 48, 48))
 			draw.Draw(img, img.Bounds(), &image.Uniform{color.RGBA{tint.R, tint.G, tint.B, 255}}, image.Point{}, draw.Src)
-			art := &artwork{bmp: ui.NewBitmap(img), backdrop: ui.NewBitmap(blurImage(img)), grey: ui.NewBitmap(greyImage(blurImage(img))), tint: tint}
+			art := artOf(img)
 			url := netease.Sized(name, 600)
 			a.art.art[url] = art
 			a.art.art[url+"#backdrop"] = art
@@ -366,7 +368,7 @@ func TestLineBeforeStaysGoneAfterABreak(t *testing.T) {
 			case "chorus":
 				mark = "風が吹く"
 			case "aobird":
-				pos, _ = birdClockOf(&lines[1], false).condense()
+				pos, _ = birdClockAt(lines, 1, false).condense()
 				mark = "風が吹く"
 			default:
 				t.Fatalf("style %q: say here when its next line comes in", style)
@@ -425,7 +427,7 @@ func TestBirdAnswersAfterTheLine(t *testing.T) {
 		l := lyrics.Line{At: 10 * time.Second, End: 10*time.Second + length, Text: "風が吹く",
 			Words: []lyrics.Word{{Text: "風が吹く", Start: 10 * time.Second, End: 10*time.Second + length/2}}}
 		next := lyrics.Line{At: l.End + time.Second, End: l.End + 4*time.Second, Text: "遠くで"}
-		clock := birdClockOf(&l, false)
+		clock := birdClockOf(&l, 0, false)
 		at := func(pos time.Duration) float32 { return birdAnswerShown(clock, &l, &next, pos, false, false).k }
 		if k := at(l.At + 390*time.Millisecond); k > 0 {
 			t.Errorf("a %v line: its translation is %.2f in 0.39 s after its first word", length, k)
@@ -443,12 +445,45 @@ func TestBirdAnswersAfterTheLine(t *testing.T) {
 	}
 }
 
-// 青鸟's translation answers from the right: its right edge is the line's,
-// and one wider than the line sets out from the line's middle, in one row.
-// It started 14% in from the line's left, as wide as the line at most, so
-// it sat left of centre and stacked a one-character line's a character a
-// row.
-func TestBirdAnswersFromTheRight(t *testing.T) {
+// 青鸟's line can be read as its first word is sung, however long it is and
+// however little rest there is before it, and the line before keeps the place
+// until its own last half second. A line took 0.45 of its length to form,
+// nearly all of it after its first word, so a long one came clear 1.5 s behind
+// the voice.
+func TestBirdLineIsThereAsItIsSung(t *testing.T) {
+	for _, rest := range []time.Duration{0, 400 * time.Millisecond, 3 * time.Second} {
+		for _, length := range []time.Duration{2 * time.Second, 8 * time.Second} {
+			start := 10*time.Second + rest
+			lines := []lyrics.Line{
+				{At: 6 * time.Second, End: 10 * time.Second, Text: "前"},
+				{At: start, End: start + length, Text: "風が吹く"},
+			}
+			look := func(i int, pos time.Duration) (op, blur float32) {
+				var next *lyrics.Line
+				if i == 0 {
+					next = &lines[1]
+				}
+				op, blur, _, _ = birdLook(birdClockAt(lines, i, false), &lines[i], next, pos, 48, false, false)
+				return op, blur
+			}
+			if op, blur := look(1, start); op < 0.8 || blur > 2 {
+				t.Errorf("a %v line after a rest of %v: %.2f there, blurred %.1f, as its first word is sung", length, rest, op, blur)
+			}
+			if op, _ := look(0, 10*time.Second-460*time.Millisecond); op < 0.99 {
+				t.Errorf("a rest of %v: the line before is %.2f there 0.46 s before it ends", rest, op)
+			}
+			if op, _ := look(0, start); op > 0.01 {
+				t.Errorf("a rest of %v: the line before is still %.2f there as the next is sung", rest, op)
+			}
+		}
+	}
+}
+
+// 青鸟's translation comes from the right and rests on its line's axis, in one
+// row where it fits one, however short the line. Flush with the line's right
+// edge it hung under half of the line, and before that, as wide as the line
+// at most, a one-character line's stacked a character a row.
+func TestBirdAnswerComesFromTheRight(t *testing.T) {
 	for _, c := range []struct{ text, translation string }{
 		{"風が廊下を渡る", "风穿过走廊"},
 		{"風", "风在吹，吹过整条走廊"},
@@ -460,25 +495,26 @@ func TestBirdAnswersFromTheRight(t *testing.T) {
 		a.pl.SetLyrics([]lyrics.Line{{At: 10 * time.Second, End: 18 * time.Second, Text: c.text, Lang: "ja", Translation: c.translation,
 			Words: []lyrics.Word{{Text: c.text, Start: 10 * time.Second, End: 16 * time.Second}}}})
 		a.nowPlaying, a.npPane = true, paneStage
-		a.pl.Hold(14 * time.Second)
-		tt := ui.NewTester(a.view, 1200, 800)
-		tt.Frame()
-		line, ok := tt.Find(c.text)
-		answer, ok2 := tt.Find(c.translation)
-		if !ok || !ok2 {
-			t.Fatalf("%s: line shown %v, translation shown %v", c.text, ok, ok2)
-		}
-		if answer.W <= line.W {
-			if d := (answer.X + answer.W) - (line.X + line.W); math.Abs(float64(d)) > 1 {
-				t.Errorf("%s: the translation ends %.1f from the line's right edge", c.text, d)
+		// How far right of the line's middle the translation's is, at pos.
+		off := func(pos time.Duration) float32 {
+			a.pl.Hold(pos)
+			tt := ui.NewTester(a.view, 1200, 800)
+			tt.Frame()
+			line, ok := tt.Find(c.text)
+			answer, ok2 := tt.Find(c.translation)
+			if !ok || !ok2 {
+				t.Fatalf("%s at %v: line shown %v, translation shown %v", c.text, pos, ok, ok2)
 			}
-		} else {
-			if mid := line.X + line.W/2; math.Abs(float64(answer.X-mid)) > 1 {
-				t.Errorf("%s: the translation, wider than the line, starts at %.1f, not its middle %.1f", c.text, answer.X, mid)
-			}
-			if answer.H > 2*birdAnswerSize(birdSize(1200)) {
+			if answer.H > 2*birdAnswerSize(birdSize(1200, 800)) {
 				t.Errorf("%s: the translation takes %.0f high, more than a row", c.text, answer.H)
 			}
+			return answer.X + answer.W/2 - line.X - line.W/2
+		}
+		if d := off(10500 * time.Millisecond); d < 10 {
+			t.Errorf("%s: coming in, the translation is %.1f right of its place", c.text, d)
+		}
+		if d := off(14 * time.Second); math.Abs(float64(d)) > 1 {
+			t.Errorf("%s: at rest, the translation is %.1f off its line's axis", c.text, d)
 		}
 	}
 }
@@ -598,70 +634,118 @@ func TestChorusTranslationInUnison(t *testing.T) {
 	}
 }
 
-// With NM_FRAMES and LIVE set, saves 和鸣 over real covers of many colors,
-// a word gold, with its reading and translation, to look at before it
-// ships.
-func TestChorusFrames(t *testing.T) {
+// With NM_FRAMES set, saves every style over covers of many colors, a sheet
+// for each and one of all, to look at before a change to a style or its
+// backdrop ships: drawn covers, or real ones with LIVE set too.
+func TestStageCoverFrames(t *testing.T) {
 	dir := os.Getenv("NM_FRAMES")
-	if dir == "" || os.Getenv("LIVE") == "" {
+	if dir == "" {
 		t.Skip()
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
+	}
+	covers := drawnCovers()
+	if os.Getenv("LIVE") != "" {
+		covers = nil
+		for _, q := range []string{"晴天 周杰伦", "夜に駆ける YOASOBI", "Lemon 米津玄師", "Ditto NewJeans", "富士山下 陈奕迅", "Blinding Lights The Weeknd"} {
+			hits, err := netease.Search(q, 1)
+			if err != nil || len(hits) == 0 {
+				t.Logf("%s: %v", q, err)
+				continue
+			}
+			img, err := fetchImage(netease.Sized(hits[0].Album.PicURL, 600))
+			if err != nil {
+				t.Logf("%s: %v", q, err)
+				continue
+			}
+			covers = append(covers, img)
+		}
+		if len(covers) == 0 {
+			t.Fatal("no covers")
+		}
 	}
 	lines := lyrics.Build(lyrics.Source{
 		YRC:         "[10000,6000](10000,900,0)風が(10900,900,0)廊下を(11800,1200,0)渡る\n[20000,4000](20000,2000,0)遠くで",
 		Translation: "[00:10.00]风穿过走廊\n[00:20.00]在远处",
 		Reading:     "[00:10.00]kaze ga rouka o wataru\n[00:20.00]tooku de",
 	})
-	var shots []image.Image
-	for _, q := range []string{"晴天 周杰伦", "夜に駆ける YOASOBI", "Lemon 米津玄師", "Ditto NewJeans", "富士山下 陈奕迅", "Blinding Lights The Weeknd"} {
-		hits, err := netease.Search(q, 1)
-		if err != nil || len(hits) == 0 {
-			t.Logf("%s: %v", q, err)
-			continue
+	save := func(name string, w, h, across int, shots []image.Image) {
+		sheet := image.NewRGBA(image.Rect(0, 0, w*across, h*((len(shots)+across-1)/across)))
+		for i, shot := range shots {
+			at := image.Pt(i%across*w, i/across*h)
+			xdraw.CatmullRom.Scale(sheet, image.Rectangle{Min: at, Max: at.Add(image.Pt(w, h))}, shot, shot.Bounds(), draw.Src, nil)
 		}
-		tr := hits[0]
-		img, err := fetchImage(netease.Sized(tr.Album.PicURL, 600))
+		f, err := os.Create(filepath.Join(dir, name))
 		if err != nil {
-			t.Logf("%s: %v", q, err)
-			continue
+			t.Fatal(err)
 		}
-		blurred := blurImage(img)
-		art := &artwork{bmp: ui.NewBitmap(img), backdrop: ui.NewBitmap(blurred), grey: ui.NewBitmap(greyImage(blurred)), tint: dominantColor(img)}
-		a := newTestApp()
-		a.settings = defaultSettings()
-		a.settings.StageStyle = "chorus"
-		a.settings.LyricRoman, a.settings.LyricTranslation = true, true
-		url := netease.Sized(tr.Album.PicURL, 600)
-		a.art.art[url], a.art.art[url+"#backdrop"] = art, art
-		a.cue([]netease.Track{tr})
-		a.pl.SetLyrics(lines)
-		a.pl.Hold(11300 * time.Millisecond)
-		a.nowPlaying, a.npPane = true, paneStage
-		tt := ui.NewTester(a.view, 1200, 800)
-		tt.SetDark(true)
-		tt.Advance(time.Second)
-		tt.Frame()
-		shots = append(shots, tt.Image())
+		defer f.Close()
+		png.Encode(f, sheet)
 	}
-	if len(shots) == 0 {
-		t.Fatal("no covers")
+	all := make([]image.Image, len(covers)*len(stageStyles))
+	for si, s := range stageStyles {
+		var shots []image.Image
+		for i, img := range covers {
+			a := newTestApp()
+			a.settings = defaultSettings()
+			a.settings.StageStyle = s.id
+			a.settings.LyricRoman, a.settings.LyricTranslation = true, true
+			tr := netease.Track{ID: 3, Name: "風", Artists: []netease.Artist{{Name: "誰"}}, Duration: 60000, Album: netease.Album{PicURL: fmt.Sprint("cover", i)}}
+			url := netease.Sized(tr.Album.PicURL, 600)
+			art := artOf(img)
+			a.art.art[url], a.art.art[url+"#backdrop"] = art, art
+			a.cue([]netease.Track{tr})
+			a.pl.SetLyrics(lines)
+			a.pl.Hold(11500 * time.Millisecond)
+			a.nowPlaying, a.npPane = true, paneStage
+			tt := ui.NewTester(a.view, 1200, 800)
+			tt.SetDark(true)
+			tt.Frame()
+			shots = append(shots, tt.Image())
+			all[i*len(stageStyles)+si] = tt.Image()
+		}
+		id := s.id
+		if id == "" {
+			id = "classic"
+		}
+		save("covers-"+id+".png", 900, 600, 2, shots)
 	}
-	cw, ch := 600, 400
-	sheet := image.NewRGBA(image.Rect(0, 0, cw*2, ch*((len(shots)+1)/2)))
-	for i, shot := range shots {
-		b := shot.Bounds()
-		for y := range ch {
-			for x := range cw {
-				sheet.Set((i%2)*cw+x, (i/2)*ch+y, shot.At(b.Min.X+x*b.Dx()/cw, b.Min.Y+y*b.Dy()/ch))
+	save("covers.png", 440, 293, len(stageStyles), all)
+}
+
+// artOf is img as the art cache makes a cover, its backdrop with it.
+func artOf(img image.Image) *artwork {
+	blurred := blurImage(img)
+	sky, ground := partColors(img)
+	return &artwork{bmp: ui.NewBitmap(img), backdrop: ui.NewBitmap(blurred), grey: ui.NewBitmap(greyImage(blurred)), tint: dominantColor(img), sky: sky, ground: ground}
+}
+
+// drawnCovers are covers of many moods: a sunset, a sea, a pastel, a
+// forest, a photo in black and white, and a red disc on red.
+func drawnCovers() []image.Image {
+	fall := func(top, foot, disc color.RGBA, size float64) image.Image {
+		img := image.NewRGBA(image.Rect(0, 0, 240, 240))
+		for y := range 240 {
+			for x := range 240 {
+				k := float64(y) / 239
+				from, to := top, foot
+				if math.Hypot(float64(x)-120, float64(y)-110) < size {
+					from, to, k = disc, disc, 0
+				}
+				mix := func(a, b uint8) uint8 { return uint8(float64(a) + (float64(b)-float64(a))*k) }
+				img.SetRGBA(x, y, color.RGBA{mix(from.R, to.R), mix(from.G, to.G), mix(from.B, to.B), 255})
 			}
 		}
+		return img
 	}
-	f, err := os.Create(filepath.Join(dir, "chorus-covers.png"))
-	if err != nil {
-		t.Fatal(err)
+	rgb := func(r, g, b uint8) color.RGBA { return color.RGBA{r, g, b, 255} }
+	return []image.Image{
+		fall(rgb(255, 140, 66), rgb(74, 28, 92), rgb(255, 220, 150), 34),
+		fall(rgb(64, 156, 214), rgb(10, 34, 82), rgb(0, 0, 0), 0),
+		fall(rgb(250, 232, 236), rgb(252, 240, 226), rgb(244, 178, 190), 50),
+		fall(rgb(116, 178, 96), rgb(16, 62, 52), rgb(0, 0, 0), 0),
+		fall(rgb(214, 214, 214), rgb(30, 30, 30), rgb(120, 120, 120), 40),
+		fall(rgb(196, 24, 32), rgb(170, 16, 30), rgb(232, 72, 64), 60),
 	}
-	defer f.Close()
-	png.Encode(f, sheet)
 }

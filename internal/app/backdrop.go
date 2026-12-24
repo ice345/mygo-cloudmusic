@@ -131,7 +131,7 @@ const (
 	// toneDeep is the cover's hue, deep and rich, so that white reads
 	// over it, as NetEase's player paints it.
 	toneDeep backdropTone = iota
-	// toneGlass is 青鸟's: the same picture, paler and cooler.
+	// toneGlass is 青鸟's: a pale glass, tinted by the cover.
 	toneGlass
 	// toneBacklit is 和鸣's: the cover's hue deeper still, lit from
 	// behind the line, with lights out of focus around it.
@@ -222,9 +222,9 @@ func (bd *backdropCache) step(now time.Time, playing bool, lv [player.Bands]floa
 	return bd.speed > 0 || bd.level.group(0, 6) > 0.004
 }
 
-// drawBackdrop paints the still backdrop in r, in tone. 青鸟's glass is one
-// cool glass for every cover, the cover only its light and dark seen from
-// farther away, with a window's light across the top.
+// drawBackdrop paints the still backdrop in r, in tone. 青鸟's glass
+// (backdrop_glass.go) has the cover's light and dark through it, seen from
+// farther away, and a window's light across the top.
 func drawBackdrop(p *ui.Painter, r ui.Rect, art *artwork, tint ui.Color, tone backdropTone) {
 	if tone == toneBacklit {
 		drawBacklit(p, r, art, tint)
@@ -237,7 +237,7 @@ func drawBackdrop(p *ui.Painter, r ui.Rect, art *artwork, tint ui.Color, tone ba
 		washed = art.backdrop
 	}
 	if glass {
-		top, foot = glassColors()
+		top, foot = glassColors(art, tint)
 		wash, washed = glassWash, nil
 		if art != nil {
 			washed = art.grey
@@ -260,22 +260,6 @@ func drawBackdrop(p *ui.Painter, r ui.Rect, art *artwork, tint ui.Color, tone ba
 	p.FillGradient(r, ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{
 		{Color: ui.RGBA(0, 0, 0, 0), At: 0.55}, {Color: ui.RGBA(0, 0, 0, 0.18), At: 1},
 	}}, 0)
-}
-
-// 青鸟's glass is one tone for every cover, a cool, thick glass: its hue,
-// how much of the cover's light and dark shows through it, and how bright
-// the window's light is across its top. Its captions read over it at 4.5:1
-// (TestCaptionsReadOverTheBackdrop).
-const (
-	glassHue   = 186
-	glassWash  = 0.04
-	glassLight = 0.04
-)
-
-// glassColors returns the top and foot of 青鸟's glass: pale enough to
-// feel like air, still dark enough for white.
-func glassColors() (top, foot ui.Color) {
-	return hsvColor(glassHue, 0.20, 0.36), hsvColor(glassHue, 0.24, 0.25)
 }
 
 // coverRect returns where an image of w×h goes to cover r, centered.
@@ -310,8 +294,8 @@ func drawFog(p *ui.Painter, r ui.Rect, tint ui.Color, drift, bass float32, tone 
 func fogColors(tint ui.Color, tone backdropTone) (deep, fog ui.Color) {
 	h, s, _ := hsv(float64(tint.R)/255, float64(tint.G)/255, float64(tint.B)/255)
 	if tone == toneGlass {
-		// The same glass as the still one, whatever the cover.
-		return hsvColor(glassHue, 0.22, 0.32), hsvColor(glassHue, 0.26, 0.62)
+		// The still glass's tint, at the fog's own depths.
+		return glassOf(hsvColor(glassHue, 0.22, 0.32), tint, tint), glassOf(hsvColor(glassHue, 0.26, 0.62), tint, tint)
 	}
 	if s > 0.12 {
 		s = min(max(s*1.3, 0.6), 0.85)

@@ -27,6 +27,8 @@ type artwork struct {
 	backdrop *ui.Bitmap
 	grey     *ui.Bitmap // the backdrop's light and dark alone, for 青鸟's glass
 	tint     ui.Color   // the cover's most vivid color
+	sky      ui.Color   // the most vivid of its upper part, and
+	ground   ui.Color   // of its lower, for the glass, with a backdrop
 	failed   bool
 	used     time.Time // when it was last asked for
 	size     int       // the bytes it keeps: its data, and the backdrop's pixels
@@ -129,12 +131,13 @@ func (c *artCache) get(url string, backdrop bool) *artwork {
 		bmp, img, size, err := loadArt(url)
 		<-c.sem
 		var blurred, grey *image.RGBA
-		var tint ui.Color
+		var tint, sky, ground ui.Color
 		if err == nil {
 			tint = dominantColor(img)
 			if backdrop {
 				blurred = blurImage(img)
 				grey = greyImage(blurred)
+				sky, ground = partColors(img)
 			}
 		}
 		c.post(func() {
@@ -143,7 +146,7 @@ func (c *artCache) get(url string, backdrop bool) *artwork {
 				c.add(key, &artwork{failed: true, used: c.now()})
 				return
 			}
-			a := &artwork{bmp: bmp, tint: tint, used: c.now(), size: size}
+			a := &artwork{bmp: bmp, tint: tint, sky: sky, ground: ground, used: c.now(), size: size}
 			if blurred != nil {
 				a.backdrop, a.grey = ui.NewBitmap(blurred), ui.NewBitmap(grey)
 				a.size += len(blurred.Pix) + len(grey.Pix)

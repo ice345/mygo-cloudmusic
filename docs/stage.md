@@ -46,9 +46,9 @@ Folia is [chthollyphile/folia-major](https://github.com/chthollyphile/folia-majo
 
 ## 青鸟
 
-A line forms whole out of a mist and stays still. Its reading sits close under it, and its translation answers late, from the right. In breaks a hairline holds the place. No hot comments, no sparks, no foot band and no next line: the empty space is the point.
+A line forms whole out of a mist, there to be read as its first word is sung, and stays still. Its reading sits close under it, and its translation answers late, coming from the right to rest under both. In breaks a hairline holds the place. No hot comments, no sparks, no foot band and no next line: the empty space is the point.
 
-**Type.** The line is `min(56, max(32, 0.04 w))`, weight 400, line height 1.3, letter spacing 0.10 em for CJK and 0.01 em for Latin, in at most two even rows broken between phrases, shrinking to fit (`birdFit`). Families (`birdFonts`), each system asked only for what it installs:
+**Type.** The line is 0.04 of the stage's width, at least 32; past 56 it grows half as fast, to at most 0.09 of the stage's height (`stageSize`, 和鸣's too), so that it is not lost on a large screen. Weight 400, line height 1.3, letter spacing 0.10 em for CJK and 0.01 em for Latin, in at most two even rows broken between phrases, shrinking to fit (`birdFit`). Families (`birdFonts`), each system asked only for what it installs:
 
 | Line | macOS | Windows | Elsewhere |
 |---|---|---|---|
@@ -58,23 +58,23 @@ A line forms whole out of a mist and stays still. Its reading sits close under i
 
 Without them the system sans draws it. Don't add a family macOS only offers as a download (YuMincho and the like): asking CoreText for one can wait on the system's font catalog, and stalled a Mac in CI for ten minutes.
 
-**Captions.** The reading is `max(15, 0.34 × size)`, weight 400, in the system sans with no `Lang`, centred, `0.1 × size` under the line. The translation is `max(18, 0.38 × size)` in `birdFontZH`, `zh-Hans`, tracking 0.14 em, `0.35 × size` under the line or the reading. Both take at most two even rows; neither takes its width from the line, so a one-character line keeps its translation on one row. The translation's right edge is the line's; one wider than the line sets out from the line's middle instead, to the right.
+**Captions.** The reading is `max(15, 0.34 × size)`, weight 400, in the line's own serif with no `Lang`, tracking 0.03 em, `0.1 × size` under the line. The translation is `max(18, 0.38 × size)` in `birdFontZH`, `zh-Hans`, tracking 0.14 em, `0.35 × size` under the line or the reading. Both rest on the line's axis, in at most two even rows; neither takes its width from the line, so a one-character line keeps its translation on one row.
 
-**Colours.** `birdInk` `#EEF4F6` for the line; `birdBreath` `#EEF4F6` at 82% for the reading; `birdAnswer` `#F3EEDF` at 88% for the translation; `birdRest` `#B0CECC` mixed 15% toward the cover's accent, at 50%, for the hairline. Over the lightest glass, under a white cover, the reading reads at 4.87:1 and the translation at 5.1:1; `TestCaptionsReadOverTheBackdrop` holds both above 4.5:1.
+**Colours.** `birdInk` `#EEF4F6` for the line; `birdBreath` `#EEF4F6` at 82% for the reading; `birdAnswer` `#F3EEDF` at 88% for the translation; `birdRest` `#B0CECC` mixed 15% toward the cover's accent, at 50%, for the hairline. Over the lightest glass, under a white cover and any tint, the reading reads at 4.78:1 and the translation at 5.0:1; `TestCaptionsReadOverTheBackdrop` holds both above 4.5:1.
 
 **Motion**, with `s` the first word's start (or the line's time) and `e` its end:
 
-- **Condensing.** It takes `D = clamp(0.45 (e − s), 0.6 s, 1.8 s)` and starts `min(0.3 s, D/3)` before `s`. Opacity follows a smoothstep; blur goes from 9 (scaled by size / 48) to 0; the line rises 3 DIP. No scale, no per-word light.
+- **Condensing.** It starts `L` before `s` and takes `D = L + 0.15 s`, where `L = clamp(s − the line before's end + 0.35 s, 0.45 s, 1.2 s)`: over the rest there is before it, or over the last 0.45 s of the line before, so that it can be read as its first word is sung (`birdClockOf`, `TestBirdLineIsThereAsItIsSung`). Opacity follows a smoothstep; blur goes from 9 (scaled by size / 48) to 0; the line rises 3 DIP. No scale, no per-word light.
 - **The answer** comes in from `s + 0.4 s`, whatever the line's length, over 0.9 s, from 36 DIP to the right (`birdAnswerTimes`). It goes 0.4 s after the line starts to, over as long, blurring to 4. Waiting for the line to form would halve its reading time on a 3 s line.
-- **Leaving.** Over 0.45 s, starting 0.15 s before the next line starts condensing, blurring to 4. Before a break of more than 4 s, it leaves at `e + 0.8 s` over 0.7 s.
+- **Leaving.** Over 0.45 s, starting as the next line starts condensing, blurring to 4. Before a break of more than 4 s, it leaves at `e + 0.8 s` over 0.7 s.
 - **The hairline.** 1 DIP, growing to 32% of the stage's width over 0.8 s, 0.4 s after the line has left. It fades over the 0.4 s before the next line starts condensing.
 - **Reduce Motion.** Opacity only, over 0.3 s.
 
-**Backdrop.** While 青鸟 shows, the backdrop takes its tone, `toneGlass` (`backdrop.go`): one glass for every cover. Hue 186° (`glassHue`), saturation 0.20 at the top and 0.24 at the foot, value 0.36 and 0.25 (`glassColors`). The cover shows through only as its light and dark, its grey copy (`artwork.grey`) at 4% (`glassWash`), and a light falls at 135° from 4% white (`glassLight`) to nothing by 55%. The fog takes the same hue. Lighten any of these and the contrast test fails.
+**Backdrop.** While 青鸟 shows, the backdrop takes its tone, `toneGlass` (`backdrop.go`, `backdrop_glass.go`): a sheet of glass as pale and as deep for every cover, in the cover's own colours. The glass itself is hue 186° (`glassHue`), saturation 0.20 at the top and 0.24 at the foot, value 0.36 and 0.25. Its top is tinted half by the cover's main colour and half by that of the cover's upper part, its foot by the lower part's (`artwork.sky`, `artwork.ground`, `partColors`), keeping the glass's own lightness (`glassOf`). It blends in Oklab, through grey: round the hues, a red cover's glass came out khaki. How much colour it takes depends on the hue (`glassChroma`): blue and teal stay clear dark, orange and yellow turn to mud. A cover with no colour leaves the glass its own cool green. The cover shows through as its light and dark, its grey copy (`artwork.grey`) at 4% (`glassWash`), and a light falls at 135° from 4% white (`glassLight`) to nothing by 55%. The fog is tinted the same way. Lighten any of these and the contrast test fails.
 
 ## 和鸣
 
-青鸟's sibling, after what the makers of a series about a school band said of its look (the review's §5, in `archive/`): high contrast, light from behind, a shallow depth of field. Where 青鸟's parts answer one another late and off to one side, here they sound together. Nothing of the series itself: no characters, places, instruments, shots, titles or music, in the style, its frames or its release notes.
+青鸟's sibling, after what the makers of a series about a school band said of its look (the review's §5, in `archive/`): high contrast, light from behind, a shallow depth of field. Where 青鸟's parts answer one another late, here they sound together. Nothing of the series itself: no characters, places, instruments, shots, titles or music, in the style, its frames or its release notes.
 
 It shares the stage, so hot comments, interludes, the skeleton and the next line along the foot are the shared ones; it sets its own reading and translation (`captions`) and asks for its own frames (`chorusFrames`).
 
@@ -118,4 +118,4 @@ Then:
 
 ## Looking at it
 
-Don't assert on how it looks; look at it. `NM_FRAMES=$TMPDIR/frames go test ./internal/app -run 'Frames'` saves `stage-*.png`, `caption-*.png` and `bird-*.png`; with `LIVE` set too, `chorus-covers.png` sets 和鸣 over six real covers (mist, half, formed, answer, leaving, hairline, red, green and grey covers, a fast line, a long line, an English line, no serif). Never commit them.
+Don't assert on how it looks; look at it. `NM_FRAMES=$TMPDIR/frames go test ./internal/app -run 'Frames'` saves `stage-*.png`, `caption-*.png` and `bird-*.png` (mist, half, formed, answer, leaving, hairline, red, green and grey covers, a fast line, a long line, an English line, no serif), and every style over six covers of many colours: `covers.png`, a row a cover and a column a style, and `covers-<style>.png`, larger. With `LIVE` set too, those are real covers. Look at both before a change to a style or its backdrop ships: on one cover, a style that looks the same on all of them can't be seen. Never commit them.

@@ -125,7 +125,7 @@ func TestCaptionsReadOverTheBackdrop(t *testing.T) {
 	cover := image.NewRGBA(image.Rect(0, 0, 48, 48))
 	draw.Draw(cover, cover.Bounds(), &image.Uniform{color.RGBA{255, 255, 255, 255}}, image.Point{}, draw.Src)
 	blurred := blurImage(cover)
-	art := &artwork{backdrop: ui.NewBitmap(blurred), grey: ui.NewBitmap(greyImage(blurred))}
+	backdrop, grey := ui.NewBitmap(blurred), ui.NewBitmap(greyImage(blurred))
 	var tints []ui.Color
 	for hue := 0.0; hue < 360; hue += 30 {
 		for _, sat := range []float64{0.2, 0.6, 0.95} {
@@ -136,6 +136,8 @@ func TestCaptionsReadOverTheBackdrop(t *testing.T) {
 	for _, sf := range surfaces {
 		worst := map[string]float64{}
 		for _, tint := range tints {
+			// Its upper and lower parts of its color too, for 青鸟's glass.
+			art := &artwork{backdrop: backdrop, grey: grey, tint: tint, sky: tint, ground: tint}
 			tt := ui.NewTester(func(c *ui.Context) {
 				ui.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Draw(func(p *ui.Painter, r ui.Rect) {
 					drawBackdrop(p, r, art, tint, sf.tone)
