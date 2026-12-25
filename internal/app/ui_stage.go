@@ -21,7 +21,8 @@ import (
 // last says it ends its line.
 type wordShape struct {
 	x, y, rotate, scale, drift float32
-	margin                     float32
+	margin                     float32 // after it
+	above                      float32 // over it and under it, where rows stack
 	last                       bool
 }
 
@@ -52,6 +53,10 @@ func easeOutCubic(t float32) float32 {
 	return 1 - (1-t)*(1-t)*(1-t)
 }
 
+// stageScatter is how far apart two words of 流光 may be moved, across and up
+// and down, from where the row sets them.
+const stageScatter = 36
+
 // stageShapes lays out the words of a line at font size f.
 func stageShapes(c *ui.Context, l *lyrics.Line, f float32) []wordShape {
 	seed := float64(l.At / time.Millisecond)
@@ -63,8 +68,9 @@ func stageShapes(c *ui.Context, l *lyrics.Line, f float32) []wordShape {
 	for i := range l.Words {
 		ws := seed + float64(i)
 		shapes[i] = wordShape{
-			x:      (lineRandom(ws, 1) - 0.5) * 36,
-			y:      (lineRandom(ws, 2) - 0.5) * 36,
+			x:      (lineRandom(ws, 1) - 0.5) * stageScatter,
+			y:      (lineRandom(ws, 2) - 0.5) * stageScatter,
+			above:  stageScatter / 2,
 			rotate: (lineRandom(ws, 3) - 0.5) * 10,
 			scale:  1.1 + lineRandom(ws, 4)*0.2,
 			drift:  (lineRandom(ws, 5) - 0.5) * 10,
@@ -349,7 +355,7 @@ func (a *app) stageWord(c *ui.Context, word lyrics.Word, s wordShape, pos time.D
 		glow = 1 - clamp01(after/0.9)
 	}
 
-	box := ui.Box(c).MarginEnd(s.margin).Translate(x, y).Rotate(rotate).Scale(scale, scale).Opacity(opacity)
+	box := ui.Box(c).MarginY(s.above).MarginEnd(s.margin).Translate(x, y).Rotate(rotate).Scale(scale, scale).Opacity(opacity)
 	box.Children(func() {
 		text := ui.Text(c.Key("body"), word.Text).FontSize(f).FontWeight(800).NoWrap().TextColor(color)
 		if blur > 0.3 {
