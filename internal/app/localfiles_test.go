@@ -159,3 +159,40 @@ func TestMenuOfAFile(t *testing.T) {
 		t.Errorf("NetEase's menu is %v", got)
 	}
 }
+
+// A file has no heart, in the player bar or in Now Playing, and ⌘D says that
+// it can't be liked: the heart was there, and answered that something failed.
+// NetEase's songs keep theirs.
+func TestFilesHaveNoHeart(t *testing.T) {
+	file := music.Track{ID: sound(t, "a.flac"), Source: local.SourceID, Name: "晴天", Duration: 500}
+	song := music.Track{ID: "7", Source: netease.SourceID, Name: "七", Duration: 1000}
+	for _, tr := range []music.Track{file, song} {
+		// What shows the player there, by which the heart is looked for.
+		for beside, open := range map[string]bool{"打开正在播放": false, "更多": true} {
+			a, landed, _ := localApp(t)
+			a.pl.Cue([]music.Track{tr})
+			a.pl.SetLyrics(nil)
+			a.nowPlaying = open
+			tt := ui.NewTester(a.view, 1200, 800)
+			tt.Advance(time.Second)
+			if _, ok := tt.Find(beside); !ok {
+				t.Fatalf("%s: no %s", tr.Name, beside)
+			}
+			if _, heart := tt.Find("喜欢"); heart != (tr.Source == netease.SourceID) {
+				t.Errorf("%s has a heart beside %s: %v", tr.Name, beside, heart)
+			}
+			if tr.Source == netease.SourceID {
+				continue
+			}
+			a.likeCurrent()
+			if len(a.liked) != 0 || a.toast != "这首歌不能添加到喜欢" {
+				t.Errorf("⌘D on a file liked %v and says %q", a.liked, a.toast)
+			}
+			select {
+			case <-landed:
+				t.Error("the source was asked to like a file")
+			default:
+			}
+		}
+	}
+}

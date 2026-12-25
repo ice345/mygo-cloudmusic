@@ -217,7 +217,7 @@ func (a *app) npCover(c *ui.Context, tr *music.Track, art *artwork, size float32
 		if over {
 			scale *= 1.02
 		}
-		box := ui.Box(c).Fill().Radius(16).Shadow(0, 30, 60, -12, ui.RGBA(0, 0, 0, 0.55))
+		box := ui.Box(c).Fill().Center().Radius(16).Shadow(0, 30, 60, -12, ui.RGBA(0, 0, 0, 0.55))
 		if math.Abs(float64(rx))+math.Abs(float64(ry)) > 0.05 {
 			// In depth only while tilted: flat, it draws as an image does.
 			box.RotateX(rx).RotateY(ry).Perspective(900)
@@ -228,6 +228,7 @@ func (a *app) npCover(c *ui.Context, tr *music.Track, art *artwork, size float32
 			box.Background(white.Alpha(0.08))
 		}
 		box.Children(func() {
+			noteIfBare(c, tr, size)
 			artImage(c, bitmap(art), 16, in)
 			if shine > 0.01 {
 				ui.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).PassThrough().Draw(func(p *ui.Painter, r ui.Rect) {

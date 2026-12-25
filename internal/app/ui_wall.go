@@ -137,7 +137,7 @@ func (a *app) wallSong(c *ui.Context, tr *music.Track, art *artwork, top, h floa
 		// Not Now Playing's cover, which the pointer tilts and flings: here
 		// the wall is what the pointer moves.
 		size := h - 48
-		cov := ui.Box(c.Key(coverKey{keyOf(tr), 0})).Size(size, size).Radius(16).Shadow(0, 24, 50, -12, ui.RGBA(0, 0, 0, 0.55))
+		cov := ui.Box(c.Key(coverKey{keyOf(tr), 0})).Size(size, size).Center().Radius(16).Shadow(0, 24, 50, -12, ui.RGBA(0, 0, 0, 0.55))
 		scale := float32(1)
 		if !pl.Playing() {
 			scale = 0.92
@@ -147,7 +147,10 @@ func (a *app) wallSong(c *ui.Context, tr *music.Track, art *artwork, top, h floa
 		if in < 1 {
 			cov.Background(white.Alpha(0.08))
 		}
-		cov.Children(func() { artImage(c, bitmap(art), 16, in) })
+		cov.Children(func() {
+			noteIfBare(c, tr, size)
+			artImage(c, bitmap(art), 16, in)
+		})
 		ui.Column(c).Width(440).Shrink(1).MinWidth(0).Gap(4).Children(func() {
 			if r := pl.Radio(); r != "" {
 				a.radioChip(c, r)
@@ -339,7 +342,7 @@ func (a *app) wallTile(c *ui.Context, tr *music.Track, i int, x float32, playing
 		tile.Shadow(0, 14, 30, -8, ui.RGBA(0, 0, 0, 0.6))
 	}
 	tile.Children(func() {
-		a.cover(c, tr.Album.ImageURL, 240, wallTile, 12)
+		a.npRowCover(c, tr.Album.ImageURL, 240, wallTile, 12)
 		if hovered {
 			// Its name and artists over a shade along its foot, on the
 			// cover, so that they move with it.

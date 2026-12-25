@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"netease-music-mygo/internal/music"
 	"netease-music-mygo/internal/player"
 )
 
@@ -136,20 +137,39 @@ func pillButton(c *ui.Context, icon *ui.SVG, label string, bg, fg ui.Color) ui.E
 
 // cover shows an artwork, or a placeholder of the same size while it loads.
 func (a *app) cover(c *ui.Context, url string, px int, size, radius float32) ui.Element {
-	p := a.pal
+	return a.coverOver(c, url, px, size, radius, a.pal.hover, a.pal.faint)
+}
+
+// npRowCover is a cover in Now Playing, whose backdrop is dark in the light
+// appearance too: the placeholder of the pages, dark there, didn't show.
+func (a *app) npRowCover(c *ui.Context, url string, px int, size, radius float32) ui.Element {
+	return a.coverOver(c, url, px, size, radius, white.Alpha(0.08), white.Alpha(0.35))
+}
+
+// coverOver is a cover whose placeholder is a note of color ink on fill.
+func (a *app) coverOver(c *ui.Context, url string, px int, size, radius float32, fill, ink ui.Color) ui.Element {
 	box := ui.Box(c).Size(size, size).Radius(radius).Center()
 	bmp := bitmap(a.art.get(sizedImage(url, px), false))
 	in := artIn(box, bmp)
 	if in < 1 {
-		box.Background(p.hover)
+		box.Background(fill)
 	}
 	box.Children(func() {
 		if in < 1 {
-			ui.Icon(c, iconNote).Size(size*0.3, size*0.3).TextColor(p.faint).Opacity(1 - in)
+			ui.Icon(c, iconNote).Size(size*0.3, size*0.3).TextColor(ink).Opacity(1 - in)
 		}
 		artImage(c, bmp, radius, in)
 	})
 	return box
+}
+
+// noteIfBare draws a note in the middle of the cover of tr, size across, if
+// it has no picture, as a file without one in its tags: the cover of what
+// plays was a blank square then. One still loading stays blank for a moment.
+func noteIfBare(c *ui.Context, tr *music.Track, size float32) {
+	if tr.Album.ImageURL == "" {
+		ui.Icon(c, iconNote).Size(size*0.3, size*0.3).TextColor(white.Alpha(0.35))
+	}
 }
 
 // bitmap returns the cover of art, nil while it loads.

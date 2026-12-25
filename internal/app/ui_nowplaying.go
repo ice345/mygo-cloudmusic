@@ -840,7 +840,7 @@ func (a *app) queuePane(c *ui.Context) {
 			row.Opacity(0.4)
 		}
 		row.Children(func() {
-			a.cover(c, tr.Album.ImageURL, 96, 42, 7)
+			a.npRowCover(c, tr.Album.ImageURL, 96, 42, 7)
 			ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
 				ui.Text(c, tr.Name).FontSize(14).FontWeight(600).SingleLine()
 				a.artistLinks(c, *tr, white.Alpha(0.55), white).FontSize(12.5).SingleLine()

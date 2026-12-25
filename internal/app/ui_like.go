@@ -54,6 +54,19 @@ func (a *app) loadLiked(uid int64) {
 	}()
 }
 
+// canLike reports whether tr's source keeps what the listener likes: files on
+// this machine and some plugins don't.
+func (a *app) canLike(tr music.Track) bool {
+	src := a.source(tr.Source)
+	if src == nil {
+		return false
+	}
+	if tr.ShowID != "" {
+		return src.Can("likeEpisode")
+	}
+	return src.Can("like")
+}
+
 // toggleLike likes a song or an episode, or unlikes it, at once in the app
 // and then with its source, which may refuse: the heart goes back then.
 // Signed out, it asks the listener to sign in.
@@ -115,9 +128,13 @@ func (a *app) likeCurrent() {
 		return
 	}
 	tr := *cur
+	if !a.canLike(tr) {
+		a.toast = "这首歌不能添加到喜欢"
+		return
+	}
 	a.toggleLike(tr)
 	switch {
-	case a.account == nil:
+	case !a.signedInTo(tr.Source):
 		return // asked to sign in
 	case !a.isLiked(tr):
 		a.toast = "已取消喜欢"
@@ -191,8 +208,12 @@ func (a *app) likesAnswered(uid int64, source string, asked []string, liked map[
 
 // likeButton is a heart that likes tr: filled in red once liked. Liking
 // pops it in on a spring while a ring swells around it and confetti flies
-// out; unliking lets it give a little.
+// out; unliking lets it give a little. A track that can't be liked has none:
+// an empty box is in its place.
 func (a *app) likeButton(c *ui.Context, tr music.Track, size float32, color ui.Color) ui.Element {
+	if !a.canLike(tr) {
+		return ui.Box(c)
+	}
 	if tr.ShowID != "" {
 		a.askLikes([]music.Track{tr})
 	}
@@ -210,7 +231,7 @@ func (a *app) likeButton(c *ui.Context, tr music.Track, size float32, color ui.C
 	burst := ui.Local(wrap, "burst", func() time.Time { return time.Time{} })
 	if b.Clicked() {
 		switch {
-		case a.account == nil:
+		case !a.signedInTo(tr.Source):
 		case liked:
 			b.Jump("pop", 0.8)
 		default:
